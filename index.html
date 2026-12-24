@@ -230,17 +230,18 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 @media(min-width:1300px){.list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
 .cred{margin:0;padding:10px 0;border-block:1px solid var(--line)}
 .cred dt,.cred dd{display:inline;margin:0}.cred dt{color:var(--soft)}.cred dd{font-weight:500}
-/* Filtros livianos, todos a la vista (pedido de Jose) */
-.filtros{gap:12px}
-.frow{gap:2px 16px;align-items:baseline}
-.frow .tabs,.frow .tabs.sis{gap:0 22px;margin:0}
-.frow .tab,.tabs.sis .tab{position:relative;min-height:40px;padding:8px 0;border:0;background:none;color:var(--soft);font:400 16px/1.4 Jost,sans-serif;letter-spacing:.02em;text-transform:none}
-.frow .tab::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:1.5px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .2s}
-.frow .tab:hover{color:var(--ink)}
-.frow .tab[aria-pressed=true]{background:none;color:var(--ink);font-weight:500}
-.frow .tab[aria-pressed=true]::after{transform:scaleX(1)}
-@media(max-width:700px){.frow .tabs,.frow .tabs.sis{gap:0 20px}.frow .tab,.tabs.sis .tab{min-height:38px;padding:7px 0}}
-@media(prefers-reduced-motion:reduce){.frow .tab::after{transition:none}}
+/* Mapa/Lista, Ciudad y Sistema constructivo: el mismo botón, gris claro y redondeado, todos a la vista (pedido de Jose) */
+:root{--bt:light-dark(#f4f3f0,#222120);--bt-h:light-dark(#eae8e3,#2d2c2a);--bt-on:light-dark(#d9d6cf,#4a4844);--bt-b:light-dark(#e2e0da,#383633);--bt-onb:light-dark(#a9a59b,#8a867d)}
+.filtros{gap:14px}
+.frow{gap:8px 16px;align-items:start}
+.sislbl{line-height:40px}
+.frow .tabs,.frow .tabs.sis{gap:8px;margin:0}
+.seg{gap:8px;border:0;border-radius:0;overflow:visible}
+.seg button,.frow .tab,.tabs.sis .tab{min-height:40px;padding:7px 15px;border:1px solid var(--bt-b);border-radius:10px;background:var(--bt);color:var(--ink);font:400 15.5px/1.4 Jost,sans-serif;letter-spacing:.01em;text-transform:none;cursor:pointer;transition:background .15s,border-color .15s}
+.seg button:hover,.frow .tab:hover{background:var(--bt-h)}
+.seg button[aria-pressed=true],.frow .tab[aria-pressed=true]{background:var(--bt-on);border-color:var(--bt-onb);color:var(--ink);font-weight:500}
+.seg button:focus-visible{outline-offset:2px}
+@media(max-width:700px){.sislbl{line-height:1.4}.frow .tabs,.frow .tabs.sis{gap:7px}.seg button,.frow .tab,.tabs.sis .tab{padding:7px 12px;font-size:15px}}
 .mapcol{position:sticky;top:16px}
 .mapcol .fig{position:relative;top:auto}
 .yo-btn{width:100%;justify-content:center;min-height:44px;margin-bottom:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
