@@ -210,6 +210,10 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
   .gal{aspect-ratio:5/4}
   .sheet,.obra{margin-inline:calc(-1 * max(5vw,16px));border-inline:0}
 }
+.galnav{gap:12px}
+.galnav .verfotos{margin:0 auto;padding:8px 22px;border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:500;font-size:14px;text-transform:uppercase;letter-spacing:.12em}
+.verfotos small{margin-left:6px;font-size:13px;opacity:.75}
+.verfotos:hover{opacity:.88}.galnav button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -362,7 +366,7 @@ const gal = o => `
   <div class="gal" tabindex="0" aria-label="Fotos de ${esc(o.nombre)}">
     ${o.fotos.length ? o.fotos.map((f, i) => `<figure class="ph"><img src="${esc(f.src || f)}" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}" alt="${esc(o.nombre)}, ${f.tag ? esc(f.tag.toLowerCase()) : 'foto'} ${i+1}" loading="lazy">${f.tag ? `<figcaption>${esc(f.tag)}</figcaption>` : ''}</figure>`).join('') : casa}
   </div>
-  ${o.fotos.length > 1 ? `<div class="galnav"><button type="button" data-d="-1" aria-label="Foto anterior">‹</button><span>${o.fotos.length} fotos</span><button type="button" data-d="1" aria-label="Foto siguiente">›</button></div>` : ''}`;
+  ${o.fotos.length ? `<div class="galnav">${o.fotos.length > 1 ? '<button type="button" data-d="-1" aria-label="Foto anterior">‹</button>' : ''}<button type="button" class="verfotos" data-ver aria-label="Ver fotos de ${esc(o.nombre)} en grande">Ver fotos <small>${o.fotos.length}</small></button>${o.fotos.length > 1 ? '<button type="button" data-d="1" aria-label="Foto siguiente">›</button>' : ''}</div>` : ''}`;
 const ficha = (o, enMapa) => `
   ${cartel(o)}${gal(o)}
   <div class="body">
@@ -618,7 +622,7 @@ render();
 
 // Galería: botones y flechas
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('.galnav button'); if (!b) return;
+  const b = ev.target.closest('.galnav button[data-d]'); if (!b) return;
   const gl = b.parentElement.previousElementSibling;
   gl.scrollBy({left: gl.clientWidth * Number(b.dataset.d), behavior: 'smooth'});
 });
@@ -640,8 +644,12 @@ document.addEventListener('keydown', ev => {
   const abrir = (img) => { const gal = img.closest('.gal, .intgrid'); const figs = [...gal.querySelectorAll('.ph img')];
     lista = figs.map(x => ({src: x.getAttribute('src'), alt: x.alt, tag: x.closest('.ph').querySelector('figcaption')?.textContent || ''}));
     volver = img; lb.hidden = false; document.body.style.overflow = 'hidden'; mostrar(figs.indexOf(img)); lb.querySelector('.cerrar').focus(); };
-  const cerrar = () => { lb.hidden = true; document.body.style.overflow = ''; im.removeAttribute('src'); volver && volver.closest('.gal')?.focus(); };
+  const cerrar = () => { lb.hidden = true; document.body.style.overflow = ''; im.removeAttribute('src'); volver && (volver.closest('.gal') || volver).focus(); };
   document.addEventListener('click', ev => { const img = ev.target.closest && ev.target.closest('.ph img'); if (img && img.closest('.gal, .intgrid')) abrir(img); });
+  // Botón "Ver fotos": abre el visor en la foto que se está viendo
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-ver]'); if (!b) return;
+    const gal = b.closest('.galnav').previousElementSibling, figs = gal.querySelectorAll('.ph img');
+    const img = figs[Math.min(figs.length - 1, Math.round(gal.scrollLeft / (gal.clientWidth || 1)))]; if (img) { abrir(img); volver = b; } });
   lb.querySelector('.cerrar').onclick = cerrar;
   lb.querySelector('.ant').onclick = () => mostrar(i - 1);
   lb.querySelector('.sig').onclick = () => mostrar(i + 1);
