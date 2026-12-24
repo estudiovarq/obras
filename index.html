@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="format-detection" content="telephone=no, date=no, email=no, address=no">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Obras realizadas · Estudio VARQ</title>
 <meta name="description" content="Obras de Estudio VARQ en el mapa, con fotos y recorrido para verlas desde afuera.">
@@ -195,9 +196,6 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 .cover-in{max-width:1700px}
 @media(min-width:1500px){.fig{height:clamp(520px,76vh,820px)}.cards{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
 @media(max-width:700px){
-  .frow .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;margin-right:calc(-1 * max(5vw,16px));padding-right:max(5vw,16px)}
-  .frow .tabs::-webkit-scrollbar{display:none}
-  .frow .tabs .tab{flex:0 0 auto;white-space:nowrap}
   .cover-img{height:clamp(380px,100vw,520px)}
 }
 /* Mapa más chico y fotos más grandes (pedido de Jose) */
@@ -232,6 +230,35 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 @media(min-width:1300px){.list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
 .cred{margin:0;padding:10px 0;border-block:1px solid var(--line)}
 .cred dt,.cred dd{display:inline;margin:0}.cred dt{color:var(--soft)}.cred dd{font-weight:500}
+/* Filtros livianos, todos a la vista (pedido de Jose) */
+.filtros{gap:12px}
+.frow{gap:2px 16px;align-items:baseline}
+.frow .tabs,.frow .tabs.sis{gap:0 22px;margin:0}
+.frow .tab,.tabs.sis .tab{position:relative;min-height:40px;padding:8px 0;border:0;background:none;color:var(--soft);font:400 16px/1.4 Jost,sans-serif;letter-spacing:.02em;text-transform:none}
+.frow .tab::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:1.5px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.frow .tab:hover{color:var(--ink)}
+.frow .tab[aria-pressed=true]{background:none;color:var(--ink);font-weight:500}
+.frow .tab[aria-pressed=true]::after{transform:scaleX(1)}
+@media(max-width:700px){.frow .tabs,.frow .tabs.sis{gap:0 20px}.frow .tab,.tabs.sis .tab{min-height:38px;padding:7px 0}}
+@media(prefers-reduced-motion:reduce){.frow .tab::after{transition:none}}
+.mapcol{position:sticky;top:16px}
+.mapcol .fig{position:relative;top:auto}
+.yo-btn{width:100%;justify-content:center;min-height:44px;margin-bottom:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.yo-btn:hover{background:var(--card);border-color:var(--ink)}
+.pin.ciudad{font-size:15px;border-width:2px}
+@media(max-width:860px){.mapcol{position:relative;top:auto}}
+/* Fotos enteras, sin recortar (pedido de Jose) */
+.galbox{position:relative}
+.gal{aspect-ratio:max(var(--p,1.333),1.333);max-height:80vh;width:100%}
+.gal .ph img{object-fit:contain}
+.mini{align-self:center}
+@media(max-width:700px){
+  .gal{aspect-ratio:max(var(--r,1.333),.8);max-height:none;transition:aspect-ratio .25s}
+  .galnav button[data-d]{position:absolute;top:calc(50vw / max(var(--p),.8) - 22px);background:rgba(255,255,255,.82);color:#141414;border-color:transparent}
+  .galnav button[data-d="-1"]{left:8px}.galnav button[data-d="1"]{right:8px}
+  .leaflet-control-scale{display:none}
+}
+@media(prefers-reduced-motion:reduce){.gal{transition:none}}
 </style>
 </head>
 <body>
@@ -261,7 +288,10 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 
   <div class="cerca" id="cerca" hidden aria-live="polite"></div>
   <div class="wrap mapzone" id="vistaMapa">
-    <div class="fig" id="fig" aria-label="Mapa con las obras marcadas"></div>
+    <div class="mapcol">
+      <button type="button" class="yo-btn" id="yoBtn"><span aria-hidden="true">◎</span> Mi ubicación</button>
+      <div class="fig" id="fig" aria-label="Mapa con las obras marcadas"></div>
+    </div>
     <aside class="panel" id="panel" aria-live="polite"></aside>
   </div>
 
@@ -380,6 +410,10 @@ document.getElementById('count').innerHTML =
 
 const visibles = () => OBRAS.filter(o => pasaSis(o) && (ciudad === TODAS || (o.grupo || 'Otras') === ciudad));
 
+// Proporción (ancho/alto) de cada foto principal, para reservar el lugar justo antes de que cargue. Si falta, se mide al cargar.
+const PROP = {'casa-cye-3':1.778, 'el-refugio-11':1.333, 'los-fresnos-3':1.778, 'pilar-255-9':1.778, 'maipu-857-5':0.562, 'casa-mr-3':1.778, 'casa-del-bosque-1':1.778, 'vivienda-rural-4':1.333, 'casa-nero-3':0.562, 'casa-froso-8':1.778, 'casa-parasol-9':1.776, 'casa-hg-1':1.333, 'taller-ceramica-1':0.562, 'la-rosada-1':1.778, 'casa-mg-1':1.333, 'cordobita-1':0.562, 'casa-bm-7':1.776, 'los-valles-1':0.75, 'casa-mt-1':1.0, 'las-mostazas-1':0.75, 'chacabuco-75-1':1.28, 'la-orilla-1':1.333, 'casa-gaona-1':1.778, 'casa-mym-4':1.778, 'casa-las-orquideas-3':1.778, 'casa-festa-1':1.778, 'casa-ssr-7':1.778, 'casa-nielsen-1':1.333, 'casa-av-1':0.75};
+const propDe = o => { const f = o.fotos[0]; return f ? PROP[(f.src || f).replace(/^.*\/|\.jpg$/g, '')] || 1.333 : 1.333; };
+
 // Piezas compartidas
 const casa = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Fotos a cargar">
   <rect width="400" height="300" fill="var(--grid)"/>
@@ -389,12 +423,12 @@ const casa = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" ro
     <line x1="30" y1="230" x2="370" y2="230" stroke-width="3.5"/></g>
   <text x="200" y="272" text-anchor="middle" font-size="16" font-weight="600" fill="var(--soft)" font-family="Jost,sans-serif">Fotos a cargar</text></svg>`;
 const cartel = o => o.estado ? `<div class="cartel${o.estado === 'En construcción' ? '' : o.estado.startsWith('Proyecto') ? ' proy' : ' ok'}">${esc(o.estado)}</div>` : '';
-const aviso = o => /^Proyecto/.test(o.estado || '') ? `<p class="aviso">No pases a ver el lugar<span>Es un proyecto y todavía no está construida. Te mostramos dónde va a estar.</span></p>` : o.acceso === false ? `<p class="aviso">Esta casa no la vas a poder visitar<span>${esc(o.motivo ? 'Porque ' + o.motivo + '.' : '')} Te mostramos dónde está igual.</span></p>` : '';
+const aviso = o => /^Proyecto/.test(o.estado || '') ? `<p class="aviso">No pases a ver el lugar<span>Es un proyecto y todavía no está construida. Te mostramos dónde va a estar.</span></p>` : o.acceso === false ? `<p class="aviso">Esta casa no la vas a poder visitar<span>${esc(o.motivo ? o.motivo[0].toUpperCase() + o.motivo.slice(1) + ', pero podés' : 'Podés')} ver su ubicación en el mapa.</span></p>` : '';
 const gal = o => `
-  <div class="gal" tabindex="0" aria-label="Fotos de ${esc(o.nombre)}">
-    ${o.fotos.length ? o.fotos.map((f, i) => `<figure class="ph"><img src="${esc(f.src || f)}" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}" alt="${esc(o.nombre)}, ${f.tag ? esc(f.tag.toLowerCase()) : 'foto'} ${i+1}" loading="lazy">${f.tag ? `<figcaption>${esc(f.tag)}</figcaption>` : ''}</figure>`).join('') : casa}
+  <div class="galbox" style="--p:${propDe(o)}"><div class="gal" tabindex="0" style="--r:${propDe(o)}" aria-label="Fotos de ${esc(o.nombre)}">
+    ${o.fotos.length ? o.fotos.map((f, i) => `<figure class="ph"><img src="${esc(f.src || f)}" alt="${esc(o.nombre)}, ${f.tag ? esc(f.tag.toLowerCase()) : 'foto'} ${i+1}" loading="lazy">${f.tag ? `<figcaption>${esc(f.tag)}</figcaption>` : ''}</figure>`).join('') : casa}
   </div>
-  ${o.fotos.length ? `<div class="galnav">${o.fotos.length > 1 ? '<button type="button" data-d="-1" aria-label="Foto anterior">‹</button>' : ''}<button type="button" class="verfotos" data-ver aria-label="Ver fotos de ${esc(o.nombre)} en grande">Ver fotos <small>${o.fotos.length}</small></button>${o.fotos.length > 1 ? '<button type="button" data-d="1" aria-label="Foto siguiente">›</button>' : ''}</div>` : ''}`;
+  ${o.fotos.length ? `<div class="galnav">${o.fotos.length > 1 ? '<button type="button" data-d="-1" aria-label="Foto anterior">‹</button>' : ''}<button type="button" class="verfotos" data-ver aria-label="Ver fotos de ${esc(o.nombre)} en grande">Ver fotos <small>${o.fotos.length}</small></button>${o.fotos.length > 1 ? '<button type="button" data-d="1" aria-label="Foto siguiente">›</button>' : ''}</div>` : ''}</div>`;
 const ficha = (o, enMapa) => `
   <div class="title"><span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span><h3>${esc(o.nombre)}</h3></div>
   ${cartel(o)}${gal(o)}
@@ -473,7 +507,7 @@ const routeHTML = obs => {
 };
 // Foto principal en chico para la lista: fotos/mini/ (480 px). Si falta la chica, usa la original.
 const mini = o => { const f = o.fotos[0]; if (!f) return `<span class="mini">${casa}</span>`; const src = f.src || f;
-  return `<span class="mini"><img src="${esc(src.replace(/^fotos\//, 'fotos/mini/'))}" data-orig="${esc(src)}" onerror="this.onerror=null;this.src=this.dataset.orig" width="480" height="360" alt="" loading="lazy" decoding="async" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}">${f.tag === 'Render' ? '<em>Render</em>' : ''}</span>`; };
+  return `<span class="mini" style="aspect-ratio:${propDe(o) < 1 ? 1 : propDe(o)}"><img src="${esc(src.replace(/^fotos\//, 'fotos/mini/'))}" data-orig="${esc(src)}" onerror="this.onerror=null;this.src=this.dataset.orig" alt="" loading="lazy" decoding="async" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}">${f.tag === 'Render' ? '<em>Render</em>' : ''}</span>`; };
 const pintarPanel = () => {
   if (sel) {
     panel.innerHTML = `<button type="button" class="back" id="back">← Volver a la lista</button><article class="sheet">${ficha(sel, true)}</article>`;
@@ -515,7 +549,7 @@ L.control.scale({imperial: false, position: 'bottomleft'}).addTo(map);
 map.on('click focus', () => map.scrollWheelZoom.enable());
 fig.addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
 
-const capaObras = L.layerGroup().addTo(map);
+const capaLineas = L.layerGroup().addTo(map), capaObras = L.layerGroup().addTo(map);
 const ZOOM_CIUDAD = 10; // más lejos que esto se agrupa por ciudad
 const icono = (html, cls, r) => L.divIcon({className: 'pin ' + cls, html, iconSize: [r * 2, r * 2], iconAnchor: [r, r]});
 const draw = (encuadrar) => {
@@ -526,18 +560,35 @@ const draw = (encuadrar) => {
     const pts = [...obs.map(o => [o.lat, o.lng]), ...(yo ? [[yo.lat, yo.lng]] : [])];
     if (sel) map.setView([sel.lat, sel.lng], Math.max(map.getZoom(), 16));
     else if (pts.length === 1) map.setView(pts[0], 15);
-    else if (pts.length) map.fitBounds(pts, {padding: [40, 40], maxZoom: 16});
+    else if (pts.length) map.fitBounds(pts, {paddingTopLeft: [40, 24], paddingBottomRight: [40, 56], maxZoom: 16});
     else map.setView([-37.3, -59.1], 7);
   }
-  capaObras.clearLayers();
+  capaObras.clearLayers(); capaLineas.clearLayers();
   if (map.getZoom() < ZOOM_CIUDAD) {
     const cs = [...new Set(obs.map(o => o.grupo || 'Otras'))];
-    cs.forEach(c => {
+    const R = 16, cds = cs.map(c => {
       const os = obs.filter(o => (o.grupo || 'Otras') === c);
-      const lat = os.reduce((a, o) => a + o.lat, 0) / os.length, lng = os.reduce((a, o) => a + o.lng, 0) / os.length;
-      L.marker([lat, lng], {icon: icono(`<span>${os.length}</span>`, 'ciudad', 20), title: c, keyboard: true})
-        .bindTooltip(esc(c), {permanent: true, direction: 'right', offset: [18, 0], className: 'rot ciu'})
-        .on('click', () => { ciudad = c; sel = null; render(); })
+      const ll = L.latLng(os.reduce((a, o) => a + o.lat, 0) / os.length, os.reduce((a, o) => a + o.lng, 0) / os.length), p = map.latLngToLayerPoint(ll);
+      return {c, n: os.length, ll, p0: p, x: p.x, y: p.y};
+    });
+    // Si dos círculos se pisan se corren lo justo para que se lea el número; un punto y una línea marcan el lugar exacto.
+    for (let k = 0; k < 200; k++) {
+      let toco = false;
+      cds.forEach((a, i) => cds.slice(i + 1).forEach(b => {
+        const dx = b.x - a.x || .01, dy = b.y - a.y || .01, d = Math.hypot(dx, dy), f = 2 * R + 5 - d;
+        if (f > .2) { toco = true; a.x -= dx / d * f / 2; a.y -= dy / d * f / 2; b.x += dx / d * f / 2; b.y += dy / d * f / 2; }
+      }));
+      if (!toco) break;
+    }
+    cds.forEach(d => {
+      const q = L.point(d.x, d.y), corrido = q.distanceTo(d.p0) > 5, pos = corrido ? map.layerPointToLatLng(q) : d.ll;
+      if (corrido) {
+        L.polyline([d.ll, pos], {color: '#141414', weight: 1.5, interactive: false}).addTo(capaLineas);
+        L.circleMarker(d.ll, {radius: 3, color: '#fff', weight: 1, fillColor: '#141414', fillOpacity: 1, interactive: false}).addTo(capaLineas);
+      }
+      L.marker(pos, {icon: icono(`<span>${d.n}</span>`, 'ciudad', R), title: d.c, keyboard: true})
+        .bindTooltip(esc(d.c), {permanent: true, direction: 'right', offset: [14, 0], className: 'rot ciu'})
+        .on('click', () => { ciudad = d.c; sel = null; render(); })
         .addTo(capaObras);
     });
   } else {
@@ -566,7 +617,9 @@ const acomodarRotulos = () => {
       left: [p.x - sep - w, p.y - h / 2, p.x - sep, p.y + h / 2],
       bottom: [p.x - w / 2, p.y + sep, p.x + w / 2, p.y + sep + h]
     };
-    const orden = x.t.options.className.includes('ciu') ? ['right', 'left', 'top', 'bottom'] : ['top', 'right', 'left', 'bottom'];
+    // a los costados también puede ir un poco más arriba o más abajo
+    [['right', 10], ['left', 10]].forEach(([k, dy]) => [-dy, dy].forEach(v => { const c = lugares[k]; lugares[k + (v < 0 ? 'Up' : 'Down')] = [c[0], c[1] + v, c[2], c[3] + v]; }));
+    const orden = x.t.options.className.includes('ciu') ? ['right', 'left', 'top', 'bottom', 'rightUp', 'rightDown', 'leftUp', 'leftDown'] : ['top', 'right', 'left', 'bottom', 'rightUp', 'rightDown', 'leftUp', 'leftDown'];
     const costo = d => [...puntos, ...puestos].reduce((a, c) => a + pisa(lugares[d], c), 0);
     const tam = map.getSize(), entra = k => lugares[k][0] >= 0 && lugares[k][1] >= 0 && lugares[k][2] <= tam.x && lugares[k][3] <= tam.y;
     const libres = orden.filter(k => costo(k) === 0);
@@ -577,13 +630,14 @@ const acomodarRotulos = () => {
     if (!d) return;
     puestos.push(lugares[d]);
     const o = sep - 6; // Leaflet ya deja 6 px de margen
-    x.t.options.direction = d;
-    x.t.options.offset = L.point({top: [0, -o], bottom: [0, o], right: [o, 0], left: [-o, 0]}[d]);
+    const lado = d.replace(/Up|Down/, ''), sube = /Up/.test(d) ? -10 : /Down/.test(d) ? 10 : 0;
+    x.t.options.direction = lado;
+    x.t.options.offset = L.point({top: [0, -o], bottom: [0, o], right: [o, sube], left: [-o, sube]}[lado]);
     x.t.update();
   });
 };
 let ultimoZoom = null;
-map.on('zoomend', () => { const z = map.getZoom(); if (ultimoZoom === null || (z < ZOOM_CIUDAD) !== (ultimoZoom < ZOOM_CIUDAD) || (z >= 16) !== (ultimoZoom >= 16)) draw(); else acomodarRotulos(); ultimoZoom = z; });
+map.on('zoomend', () => { const z = map.getZoom(); if (ultimoZoom === null || z < ZOOM_CIUDAD || (z < ZOOM_CIUDAD) !== (ultimoZoom < ZOOM_CIUDAD) || (z >= 16) !== (ultimoZoom >= 16)) draw(); else acomodarRotulos(); ultimoZoom = z; });
 const irA = o => { map.flyTo([o.lat, o.lng], Math.max(map.getZoom(), 16), {duration: .8}); };
 
 // Mi ubicación: muestra dónde está quien mira y cuál es la obra más cercana
@@ -591,13 +645,7 @@ let yo = null, capaYo = null;
 const cercaEl = document.getElementById('cerca');
 const km = d => d < 1 ? Math.round(d * 1000 / 10) * 10 + ' m' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' km';
 const distancia = (a, b) => map.distance([a.lat, a.lng], [b.lat, b.lng]) / 1000;
-const BotonYo = L.Control.extend({options: {position: 'topleft'}, onAdd() {
-  const b = L.DomUtil.create('button', 'yo-btn');
-  b.type = 'button'; b.innerHTML = '<span aria-hidden="true">◎</span> Mi ubicación'; b.title = 'Ver dónde estoy y la obra más cercana';
-  L.DomEvent.disableClickPropagation(b);
-  b.addEventListener('click', buscarme);
-  return b; }});
-new BotonYo().addTo(map);
+document.getElementById('yoBtn').addEventListener('click', () => buscarme());
 function buscarme() {
   if (!navigator.geolocation) { mostrarCerca('<p>Este navegador no puede mostrar tu ubicación.</p>'); return; }
   mostrarCerca('<p>Buscando dónde estás…</p>');
@@ -662,6 +710,16 @@ document.addEventListener('keydown', ev => {
   const gl = ev.target.closest && ev.target.closest('.gal'); if (!gl) return;
   if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); gl.scrollBy({left: gl.clientWidth * (ev.key === 'ArrowRight' ? 1 : -1), behavior: 'smooth'}); }
 });
+}
+
+// En el teléfono el marco toma la proporción de la foto que se está mirando, así cada una se ve entera y grande.
+{
+  const medir = gal => { const w = gal.clientWidth; if (!w) return; const im = gal.querySelectorAll('.ph img')[Math.round(gal.scrollLeft / w)];
+    if (im && im.naturalWidth) gal.style.setProperty('--r', (im.naturalWidth / im.naturalHeight).toFixed(3)); };
+  const espera = new WeakMap();
+  document.addEventListener('scroll', ev => { const g = ev.target; if (!g.classList || !g.classList.contains('gal')) return;
+    clearTimeout(espera.get(g)); espera.set(g, setTimeout(() => medir(g), 120)); }, true);
+  document.addEventListener('load', ev => { const g = ev.target.closest && ev.target.closest('.gal'); if (g) medir(g); }, true);
 }
 
 // Foto ampliada: tocar una foto la abre en grande. Pellizcar o doble toque para hacer zoom; deslizar para pasar de foto.
