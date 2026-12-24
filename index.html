@@ -259,6 +259,12 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
   .leaflet-control-scale{display:none}
 }
 @media(prefers-reduced-motion:reduce){.gal{transition:none}}
+/* La foto ampliada va siempre por encima del mapa (los botones de Leaflet usan z-index 1000) */
+.fig{isolation:isolate}
+.lb{z-index:5000}
+.lb .cerrar{top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));min-width:52px;min-height:52px;background:#fff;color:#141414;border-color:#fff;font-size:24px;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+.lb .pie{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+@supports(height:100dvh){.lb{bottom:auto;height:100dvh}}
 </style>
 </head>
 <body>
@@ -734,8 +740,11 @@ document.addEventListener('keydown', ev => {
     lb.querySelector('.ant').hidden = lb.querySelector('.sig').hidden = lista.length < 2; };
   const abrir = (img) => { const gal = img.closest('.gal, .intgrid'); const figs = [...gal.querySelectorAll('.ph img')];
     lista = figs.map(x => ({src: x.getAttribute('src'), alt: x.alt, tag: x.closest('.ph').querySelector('figcaption')?.textContent || ''}));
-    volver = img; lb.hidden = false; document.body.style.overflow = 'hidden'; mostrar(figs.indexOf(img)); lb.querySelector('.cerrar').focus(); };
-  const cerrar = () => { lb.hidden = true; document.body.style.overflow = ''; im.removeAttribute('src'); volver && (volver.closest('.gal') || volver).focus(); };
+    volver = img; if (lb.hidden) history.pushState({foto: 1}, ''); lb.hidden = false; document.body.style.overflow = 'hidden'; mostrar(figs.indexOf(img)); lb.querySelector('.cerrar').focus(); };
+  // Cerrar pasa por "atrás": así el gesto o botón atrás del teléfono también sale de la foto y no de la página.
+  const cerrar = () => { if (lb.hidden) return; if (history.state && history.state.foto) history.back(); else ocultar(); };
+  window.addEventListener('popstate', () => { if (!lb.hidden) ocultar(); });
+  const ocultar = () => { lb.hidden = true; document.body.style.overflow = ''; im.removeAttribute('src'); volver && (volver.closest('.gal') || volver).focus(); };
   document.addEventListener('click', ev => { const img = ev.target.closest && ev.target.closest('.ph img'); if (img && img.closest('.gal, .intgrid')) abrir(img); });
   // Botón "Ver fotos": abre el visor en la foto que se está viendo
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-ver]'); if (!b) return;
