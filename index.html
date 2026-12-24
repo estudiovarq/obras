@@ -214,6 +214,12 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 .galnav .verfotos{margin:0 auto;padding:8px 22px;border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:500;font-size:14px;text-transform:uppercase;letter-spacing:.12em}
 .verfotos small{margin-left:6px;font-size:13px;opacity:.75}
 .verfotos:hover{opacity:.88}.galnav button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* Nombre arriba de la foto y cada obra bien separada (pedido de Jose) */
+.obra,.sheet{border-top:4px solid var(--ink)}
+.obra>.title,.sheet>.title{flex-wrap:nowrap;padding:16px 18px}
+.title h3{font-size:24px}
+.cards{gap:56px 32px}
+@media(max-width:700px){.cards{gap:64px}.obra{border-bottom:0}.obra>.title,.sheet>.title{padding-inline:max(5vw,16px)}.obra .body,.sheet .body{padding-inline:max(5vw,16px)}}
 </style>
 </head>
 <body>
@@ -278,8 +284,8 @@ const OBRAS = [
   {id:'el-refugio', nombre:'El Refugio', tipo:'Sistema constructivo: steel frame', grupo:'Tandil', zona:'Entresierras, Tandil', acceso:false, motivo:'queda en un barrio cerrado', direccion:'', lat:-37.35126, lng:-59.060865, anio:'', desc:'', fotos:[
     'fotos/el-refugio-11.jpg', 'fotos/el-refugio-8.jpg', {src:'fotos/el-refugio-5.jpg', foco:'center 40%'}, 'fotos/el-refugio-10.jpg', 'fotos/el-refugio-4.jpg', 'fotos/el-refugio-1.jpg', 'fotos/el-refugio-9.jpg', {src:'fotos/el-refugio-6.jpg', foco:'center 40%'}, 'fotos/el-refugio-3.jpg', {src:'fotos/el-refugio-2.jpg', foco:'center 60%'}
   ]},
-  {id:'los-fresnos', tour360:'https://app.lapentor.com/hudson-estudio-varq', nombre:'Los Fresnos', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Los Fresnos, a media cuadra de Hudson, Tandil', direccion:'Los Fresnos cerca de Hudson', lat:-37.321648, lng:-59.094794, anio:'', estado:'En construcción', desc:'', fotos:[
-    {src:'fotos/los-fresnos-3.jpg', tag:'Render'}, {src:'fotos/los-fresnos-1.jpg', tag:'Render'}, {src:'fotos/los-fresnos-2.jpg', tag:'Render'}, {src:'fotos/los-fresnos-4.jpg', tag:'Render'}, {src:'fotos/los-fresnos-5.jpg', tag:'Render'}, {src:'fotos/los-fresnos-6.jpg', tag:'Obra en construcción'}
+  {id:'los-fresnos', tour360:'https://app.lapentor.com/hudson-estudio-varq', nombre:'Los Fresnos', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Los Fresnos, a media cuadra de Hudson, Tandil', direccion:'Los Fresnos cerca de Hudson', lat:-37.321648, lng:-59.094794, anio:'', estado:'Terminada', desc:'', fotos:[
+    {src:'fotos/los-fresnos-3.jpg', tag:'Render'}, {src:'fotos/los-fresnos-1.jpg', tag:'Render'}, {src:'fotos/los-fresnos-2.jpg', tag:'Render'}, {src:'fotos/los-fresnos-4.jpg', tag:'Render'}, {src:'fotos/los-fresnos-5.jpg', tag:'Render'}, {src:'fotos/los-fresnos-6.jpg', tag:'Durante la obra'}
   ]},
   {id:'estancias-del-pilar-255', nombre:'Estancias del Pilar 255', tipo:'Sistema constructivo: Retak', grupo:'Pilar', zona:'Country Estancias del Pilar, cerca de la ciudad de Pilar', acceso:false, motivo:'queda dentro de un country', direccion:'', lat:-34.489926, lng:-59.01187, anio:'', desc:'', fotos:[
     'fotos/pilar-255-9.jpg', 'fotos/pilar-255-1.jpg', 'fotos/pilar-255-6.jpg', 'fotos/pilar-255-8.jpg', {src:'fotos/pilar-255-10.jpg', foco:'center 60%'}, 'fotos/pilar-255-7.jpg', {src:'fotos/pilar-255-2.jpg', foco:'center 40%'}, {src:'fotos/pilar-255-3.jpg', foco:'center 70%'}, 'fotos/pilar-255-5.jpg', {src:'fotos/pilar-255-4.jpg', foco:'center 60%'}
@@ -368,9 +374,9 @@ const gal = o => `
   </div>
   ${o.fotos.length ? `<div class="galnav">${o.fotos.length > 1 ? '<button type="button" data-d="-1" aria-label="Foto anterior">‹</button>' : ''}<button type="button" class="verfotos" data-ver aria-label="Ver fotos de ${esc(o.nombre)} en grande">Ver fotos <small>${o.fotos.length}</small></button>${o.fotos.length > 1 ? '<button type="button" data-d="1" aria-label="Foto siguiente">›</button>' : ''}</div>` : ''}`;
 const ficha = (o, enMapa) => `
+  <div class="title"><span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span><h3>${esc(o.nombre)}</h3></div>
   ${cartel(o)}${gal(o)}
   <div class="body">
-    <div class="title"><span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span><h3>${esc(o.nombre)}</h3></div>
     ${o.tipo ? `<p class="meta"><strong>${esc(o.tipo)}</strong></p>` : ''}
     <p class="meta">${o.zona ? esc(o.zona) : '<span class="pend">Ubicación a cargar</span>'}</p>
     ${aviso(o)}
