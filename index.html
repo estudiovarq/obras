@@ -252,7 +252,8 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
     <div class="seg" role="group" aria-label="Forma de ver">
       <button type="button" id="vMapa" aria-pressed="true">Mapa</button>
       <button type="button" id="vLista" aria-pressed="false">Lista</button>
-      <button type="button" id="vInt" aria-pressed="false">Interiores</button>
+      <!-- Interiores: oculto a pedido de Jose hasta juntar más fotos. Para mostrarlo de nuevo, sacar "hidden". -->
+      <button type="button" id="vInt" aria-pressed="false" hidden>Interiores</button>
     </div>
     <div class="frow"><span class="sislbl" id="ciulbl">Ciudad</span><div class="tabs" id="tabs" role="group" aria-labelledby="ciulbl"></div></div>
     <div class="frow"><span class="sislbl" id="sislbl">Sistema constructivo</span><div class="tabs sis" id="sis" role="group" aria-labelledby="sislbl"></div></div>
@@ -290,7 +291,7 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 {
 // Cada obra nueva se agrega acá. grupo = ciudad (filtro). acceso:false + motivo = no se puede visitar (sale en el mapa, no en el recorrido).
 // Créditos de proyecto y dirección, solo en las obras donde Jose los pidió. Cambiar un nombre acá lo cambia en todas.
-const YO = 'José Verellen', FELIPE = 'Arq. Felipe Verellen', FRANCO = 'Arq. Franco Mordeglia', GOMEZ = 'Gómez Vidaguren';
+const YO = 'Arq. José Verellen', FELIPE = 'Arq. Felipe Verellen', FRANCO = 'Arq. Franco Mordeglia', GOMEZ = 'Gómez Vidaguren';
 const CREDITOS = {
   'casa-mr': [['Dirección de obra', YO + ' y ' + FELIPE]],
   'casa-hg': [['Dirección de obra', YO + ' y ' + FELIPE]],
