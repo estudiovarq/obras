@@ -245,6 +245,7 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 /* Mapa/Lista, Ciudad y Sistema constructivo: el mismo botón, gris claro y redondeado, todos a la vista (pedido de Jose) */
 :root{--bt:light-dark(#f4f3f0,#222120);--bt-h:light-dark(#eae8e3,#2d2c2a);--bt-on:light-dark(#d9d6cf,#4a4844);--bt-b:light-dark(#e2e0da,#383633);--bt-onb:light-dark(#a9a59b,#8a867d)}
 .filtros{gap:14px}
+.filtit{margin:8px 0 0;font-size:17px;font-weight:500;line-height:1.35;text-wrap:balance}
 .frow{gap:8px 16px;align-items:start}
 .sislbl{line-height:40px}
 .frow .tabs,.frow .tabs.sis{gap:8px;margin:0}
@@ -308,6 +309,7 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
       <!-- Interiores: oculto a pedido de Jose hasta juntar más fotos. Para mostrarlo de nuevo, sacar "hidden". -->
       <button type="button" id="vInt" aria-pressed="false" hidden>Interiores</button>
     </div>
+    <p class="filtit">Filtrá las obras por ciudad o por sistema constructivo</p>
     <div class="frow"><span class="sislbl" id="ciulbl">Ciudad</span><div class="tabs" id="tabs" role="group" aria-labelledby="ciulbl"></div></div>
     <div class="frow"><span class="sislbl" id="sislbl">Sistema constructivo</span><div class="tabs sis" id="sis" role="group" aria-labelledby="sislbl"></div></div>
   </div>
@@ -488,7 +490,7 @@ sisEl.addEventListener('click', ev => { const b = ev.target.closest('.tab'); if 
 
 // Vistas
 const vMapa = document.getElementById('vMapa'), vLista = document.getElementById('vLista');
-const setVista = v => { vista = v; vMapa.setAttribute('aria-pressed', v === 'mapa'); vLista.setAttribute('aria-pressed', v === 'lista'); document.getElementById('vistaMapa').hidden = v !== 'mapa'; document.getElementById('vistaLista').hidden = v !== 'lista'; vInt.setAttribute('aria-pressed', v === 'int'); document.getElementById('interiores').hidden = v !== 'int'; document.querySelectorAll('.filtros .frow').forEach(r => r.hidden = v === 'int'); document.getElementById('cerca').hidden = true; if (v !== 'int') render(); };
+const setVista = v => { vista = v; vMapa.setAttribute('aria-pressed', v === 'mapa'); vLista.setAttribute('aria-pressed', v === 'lista'); document.getElementById('vistaMapa').hidden = v !== 'mapa'; document.getElementById('vistaLista').hidden = v !== 'lista'; vInt.setAttribute('aria-pressed', v === 'int'); document.getElementById('interiores').hidden = v !== 'int'; document.querySelectorAll('.filtros .frow,.filtros .filtit').forEach(r => r.hidden = v === 'int'); document.getElementById('cerca').hidden = true; if (v !== 'int') render(); };
 const vInt = document.getElementById('vInt');
 vInt.addEventListener('click', () => setVista('int'));
 vMapa.addEventListener('click', () => setVista('mapa'));
