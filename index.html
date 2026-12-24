@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obras realizadas · Estudio VARQ</title>
+<meta name="description" content="Obras de Estudio VARQ en el mapa, con fotos y recorrido para verlas desde afuera.">
+<link rel="icon" href="fotos/logo-varq.png">
+<meta name="claude:search" content="Portfolio de obras de construcción con dos vistas: un mapa real (calles y satélite) donde cada obra es un punto numerado, con botón para ver tu ubicación y la obra más cercana que al tocarlo muestra nombre, ubicación y fotos, y una lista de tarjetas con galería. Se puede filtrar por ciudad y por sistema constructivo, y abrir un recorrido en Google Maps para verlas desde afuera. Estilo portada de revista: foto grande en blanco y negro con título en mayúsculas, tipografía Jost.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a builder showing finished work to clients, calm and proud
+   IDEA a sheet from a set of construction drawings: grid paper, title block, numbered callouts
+   PICTURE the plano: every obra as a numbered marker on a blueprint grid; tapping one opens its sheet beside it
+   COLOUR white sheet, near-black ink, blueprint blue #1d4ed8 for lines and markers, brick #c2410c accent for the route
+   TYPE Barlow Condensed (site signage) + Barlow
+   LAYOUT laptop: title band, filter bar (ciudad + mapa/lista), then plano with side panel (list or obra sheet) or the card list; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111111);--ink:light-dark(#141414,#efede8);--soft:light-dark(#5e5d59,#a8a6a0);--line:light-dark(#e4e2dc,#2c2b29);--grid:light-dark(#f3f2ee,#1a1a19);--blue:light-dark(#141414,#efede8);--brick:light-dark(#8a6034,#d9a877);--card:light-dark(#ffffff,#171716)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jost,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+a{color:var(--blue)}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-bottom:3px solid var(--ink);padding-bottom:20px}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 32px}
+.brand{font:600 15px/1.2 Jost,sans-serif;color:var(--soft);margin-bottom:10px}
+h1{font-size:clamp(38px,6vw,56px)}
+.lede{max-width:60ch;margin:10px 0 0;color:var(--soft);font-size:17px}
+.count{display:flex;gap:28px}
+.count b{display:block;font:700 clamp(36px,5vw,48px)/1 Jost,sans-serif;color:var(--blue)}
+.count span{font-size:14px;color:var(--soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tabs[hidden]{display:none}
+.tab{min-height:44px;padding:8px 18px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:999px;font:600 16px Jost,sans-serif;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.empty[hidden]{display:none}
+.mapzone{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.fig{position:relative;min-height:420px;border:1.5px solid var(--ink);background:var(--bg)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.mk{cursor:pointer}
+.mk:focus{outline:none}.mk:focus circle.dot{stroke:var(--brick);stroke-width:4}
+.empty{position:absolute;inset:auto 16px 16px 16px;background:var(--bg);border:1px dashed var(--soft);padding:12px 14px;font-size:15px;color:var(--soft)}
+.side{display:flex;flex-direction:column;gap:14px}
+.side h2{font-size:28px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.list a{display:flex;gap:12px;align-items:center;padding:12px 4px;text-decoration:none;color:var(--ink);min-height:44px}
+.list a:hover{background:var(--card)}
+.num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font:700 15px Jost,sans-serif}
+.list small{display:block;color:var(--soft);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:6px;background:var(--brick);color:#fff;font-weight:600;text-decoration:none;border:0}
+.btn+.btn{margin-top:8px}
+.btn:hover{filter:brightness(1.08)}.btn:focus-visible,.ghost:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn[aria-disabled=true]{background:var(--line);color:var(--soft);pointer-events:none}
+.ghost{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1.5px solid var(--blue);border-radius:6px;color:var(--blue);font-weight:600;text-decoration:none}
+.note{font-size:14px;color:var(--soft);margin:0}
+.group{margin-top:8px}
+.group>h2{font-size:clamp(28px,4vw,38px);padding-bottom:10px;border-bottom:1.5px solid var(--ink);margin-bottom:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:28px}
+.obra{background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+.obra:target{outline:3px solid var(--blue)}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;aspect-ratio:4/3;background:var(--grid)}
+.gal>*{flex:0 0 100%;scroll-snap-align:start;width:100%;height:100%;object-fit:cover}
+.galnav{display:flex;justify-content:space-between;align-items:center;padding:8px 12px 0;font-size:14px;color:var(--soft)}
+.galnav button{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;font:600 18px Jost,sans-serif;cursor:pointer}
+.ph{position:relative;margin:0}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.vid{background:#0d1017}.vid video{width:100%;height:100%;object-fit:contain;display:block}
+.ph figcaption{position:absolute;left:10px;top:10px;background:rgba(16,18,24,.78);color:#fff;font-size:13px;font-weight:600;padding:4px 9px;border-radius:4px}
+.cartel{padding:10px 16px;font:700 20px/1.1 Jost,sans-serif;letter-spacing:.02em;color:#16181d;background:repeating-linear-gradient(-45deg,#f5b800 0 22px,#ffd23f 22px 44px);border-bottom:3px solid #16181d;text-align:center}
+.cartel.ok{background:var(--ink);color:var(--bg);border-bottom:0;font-size:17px}
+.cartel.proy{background:var(--bg);color:var(--blue);border:2px dashed var(--blue);font-size:17px}
+.badge{margin-left:auto;flex:none;font-size:13px;font-weight:600;color:var(--brick);border:1.5px solid var(--brick);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.body{padding:16px 18px 20px;display:flex;flex-direction:column;gap:10px;flex:1}
+.title{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.title h3{font-size:30px}
+.meta{margin:0;color:var(--soft)}
+.desc{margin:0}
+.pend{color:var(--brick);font-weight:600}
+.acts{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px;padding-top:6px}
+footer.band{border-top:3px solid var(--ink);margin-top:24px}
+.redes a{font-weight:600;margin-left:16px}.redes a:first-child{margin-left:0}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;color:var(--soft);font-size:15px}
+@media(max-width:860px){.mapzone{grid-template-columns:minmax(0,1fr)}.fig{min-height:340px}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes p{0%{opacity:.5;transform:scale(1)}100%{opacity:0;transform:scale(2.6)}}}
+
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{min-height:44px;padding:8px 20px;border:0;background:var(--bg);color:var(--ink);font:600 16px Jost,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.mk.sel circle.dot{stroke:var(--brick);stroke-width:4}
+.panel{display:flex;flex-direction:column;gap:14px;min-height:100%}
+.panel h2{font-size:28px}
+.list button{display:flex;gap:12px;align-items:center;width:100%;padding:12px 4px;border:0;background:none;text-align:left;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.list button:hover,.list button:focus-visible{background:var(--card);outline:none}
+.num.out{background:var(--bg);color:var(--blue);box-shadow:inset 0 0 0 2.5px var(--blue)}
+.back{align-self:flex-start;min-height:44px;padding:8px 14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;font:600 15px Jost,sans-serif;cursor:pointer}
+.sheet{background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+.aviso{margin:0;padding:10px 12px;border-left:4px solid var(--brick);background:color-mix(in srgb,var(--brick) 10%,var(--bg));font-weight:600}
+.aviso span{display:block;font-weight:400;color:var(--soft);font-size:15px}
+.sisbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:-6px auto 18px}
+.sislbl{font-weight:600;color:var(--soft);font-size:15px}
+.tabs.sis{margin:0;gap:6px}.tabs.sis .tab{min-height:38px;padding:6px 14px;font-size:15px;border-width:1.5px}
+.vacio{padding:16px;color:var(--soft)}
+/* Estilo 5, portada de revista (elegido por Jose), con Jost como su otra página */
+body{font-family:Jost,system-ui,sans-serif;font-weight:400}
+h1,h2,h3{font-family:Jost,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.07em;line-height:1.1}
+.cover{position:relative;color:#fff;background:#0e0e0e;overflow:hidden}
+.cover-img{display:block;width:100%;height:clamp(420px,60vw,640px);object-fit:cover;filter:grayscale(.15)}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.5),transparent 32%,transparent 45%,rgba(0,0,0,.75));pointer-events:none}
+.cover-in{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,3vw,32px) max(5vw,16px) clamp(22px,3.5vw,40px);max-width:1340px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:12px;color:#fff}
+.logo .logo-mark{width:auto;height:46px;flex:none;display:block}
+.logo b{display:block;font-weight:400;font-size:24px;letter-spacing:.32em;line-height:1}
+.logo small{display:block;font-size:11px;letter-spacing:.34em;text-transform:uppercase;margin-top:5px;opacity:.9}
+.cover h1{font-size:clamp(30px,5.2vw,56px);font-weight:400;letter-spacing:.09em;color:#fff}
+.cover .lede{color:rgba(255,255,255,.9);max-width:56ch;font-size:17px;margin:10px 0 0}
+.cover .count{margin-top:18px;gap:32px}
+.cover .count b{color:#fff;font-weight:300;font-size:clamp(30px,4vw,42px)}
+.cover .count span{color:rgba(255,255,255,.85);text-transform:uppercase;letter-spacing:.14em;font-size:12px}
+.tab,.seg button{font:500 14px Jost,sans-serif;text-transform:uppercase;letter-spacing:.12em;border-radius:0}
+.tab{border:1px solid var(--ink)}
+.seg{border-radius:0;border-width:1px}
+.tabs.sis .tab{font-size:13px;letter-spacing:.1em}
+.sislbl{text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:500}
+.fig{border-width:1px}
+.side h2,.panel h2{font-size:22px}
+.group>h2{font-size:clamp(22px,3vw,30px);border-bottom-width:1px}
+.obra{border-radius:0}
+.title h3{font-size:22px}
+.num{font-weight:500}
+.btn{background:var(--ink);color:var(--bg);border-radius:0;text-transform:uppercase;letter-spacing:.1em;font-size:14px;font-weight:500}
+.ghost{border:1px solid var(--ink);color:var(--ink);border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-size:13.5px;font-weight:500}
+.back,.galnav button{border-radius:0;font-family:Jost,sans-serif}
+.ph figcaption{border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:500}
+.cartel{font:500 15px/1.1 Jost,sans-serif;text-transform:uppercase;letter-spacing:.12em}
+.cartel.ok{font-size:13px}.cartel.proy{font-size:13px;border-width:1px;color:var(--ink);border-color:var(--ink)}
+.aviso{font-weight:500}
+footer.band{background:#0e0e0e;color:#fff;border-top:0;margin-top:40px}
+footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:.16em;font-size:13px}
+.redes a{color:#fff;font-weight:400;letter-spacing:.14em;text-decoration:none;margin-left:22px}
+.redes a:hover{text-decoration:underline}
+.redes a[href^=mailto]{text-transform:none;letter-spacing:.04em}
+.filtros{display:flex;flex-direction:column;gap:14px;margin-bottom:26px}
+.filtros .seg{align-self:flex-start}
+.frow{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 16px;align-items:center}
+.frow .tabs{margin:0;gap:6px}
+.frow .tab{min-height:40px;padding:6px 14px;font-size:13px;letter-spacing:.1em}
+@media(max-width:700px){.frow{grid-template-columns:minmax(0,1fr)}}
+.gal{scrollbar-width:none}.gal::-webkit-scrollbar{display:none}
+.ghost{font-family:Jost,sans-serif}
+.mapzone{align-items:start}
+.fig{height:clamp(420px,72vh,640px);min-height:0;position:sticky;top:16px}
+@media(max-width:860px){.fig{position:relative;top:auto;height:clamp(340px,60vh,480px)}}
+.ph img{cursor:zoom-in}
+.lb{position:fixed;inset:0;z-index:50;background:#0b0b0b;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
+.lb[hidden]{display:none}
+.lb img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;transform-origin:0 0;will-change:transform;cursor:zoom-in}
+.lb.zoom img{cursor:grab}
+.lb button{position:absolute;min-width:48px;min-height:48px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.45);color:#fff;font:400 22px Jost,sans-serif;cursor:pointer;z-index:2}
+.lb .cerrar{top:12px;right:12px}
+.lb .ant{left:12px;top:50%;transform:translateY(-50%)}.lb .sig{right:12px;top:50%;transform:translateY(-50%)}
+.lb .pie{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;color:#fff;font:400 14px Jost,sans-serif;letter-spacing:.06em;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.6));pointer-events:none}
+.lb button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+/* Mapa real */
+.fig.leaflet-container{font-family:Jost,sans-serif;background:#e8e6e1}
+.pin{display:grid;place-items:center;border-radius:50%;background:#141414;color:#fff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);font:500 13px/1 Jost,sans-serif;cursor:pointer}
+.pin.out{background:#fff;color:#141414;border-color:#141414}
+.pin.on{border-color:#c2410c;border-width:4px;font-size:15px}
+.pin.ciudad{font-size:17px}
+.rot{font:500 13px Jost,sans-serif;text-transform:uppercase;letter-spacing:.08em;border-radius:0;padding:3px 8px}
+.yo-btn{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;background:#fff;color:#141414;border:2px solid rgba(0,0,0,.2);background-clip:padding-box;font:500 13px Jost,sans-serif;text-transform:uppercase;letter-spacing:.08em;cursor:pointer}
+.yo-btn span{font-size:18px;color:#1a73e8}
+.yo-btn:hover{background:#f4f4f4}
+.cerca{position:relative;margin:0 auto 16px;max-width:1240px;padding:14px 48px 14px 16px;border-left:4px solid #1a73e8;background:color-mix(in srgb,#1a73e8 8%,var(--bg))}
+.cerca p{margin:0}.cerca .acts{margin-top:10px;padding-top:0}
+.cerca .x{position:absolute;top:6px;right:6px;min-width:40px;min-height:40px;border:0;background:none;color:var(--ink);font-size:18px;cursor:pointer}
+.cerca .ghost{background:var(--bg);cursor:pointer}
+.interiores{margin-top:8px}
+.interiores>h2{font-size:clamp(22px,3vw,30px);padding-bottom:10px;border-bottom:1px solid var(--ink);margin-bottom:10px}
+.intgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin-top:18px}
+.intgrid .ph{aspect-ratio:4/5;overflow:hidden;background:var(--grid)}
+
+/* Ajuste a la pantalla: compu grande y teléfono */
+.wrap{max-width:1600px}
+.cover-in{max-width:1700px}
+@media(min-width:1500px){.fig{height:clamp(520px,76vh,820px)}.cards{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
+@media(max-width:700px){
+  .frow .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;margin-right:calc(-1 * max(5vw,16px));padding-right:max(5vw,16px)}
+  .frow .tabs::-webkit-scrollbar{display:none}
+  .frow .tabs .tab{flex:0 0 auto;white-space:nowrap}
+  .cover-img{height:clamp(380px,100vw,520px)}
+}
+</style>
+</head>
+<body>
+<header class="cover">
+  <img class="cover-img" src="fotos/casa-gaona-1.jpg" alt="">
+  <div class="cover-in">
+    <div class="logo" aria-label="VARQ, estudio de arquitectura"><img class="logo-mark" src="fotos/logo-varq.png" alt="" width="240" height="210"><div><b>VARQ</b><small>Estudio de arquitectura</small></div></div>
+    <div class="cover-tx">
+      <h1>Obras realizadas</h1>
+      <p class="lede">Las casas que hicimos, en el mapa y en una lista. Tocá cada obra para ver sus fotos y cómo llegar para verla desde afuera.</p>
+      <div class="count" id="count"></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap filtros">
+    <div class="seg" role="group" aria-label="Forma de ver">
+      <button type="button" id="vMapa" aria-pressed="true">Mapa</button>
+      <button type="button" id="vLista" aria-pressed="false">Lista</button>
+      <button type="button" id="vInt" aria-pressed="false">Interiores</button>
+    </div>
+    <div class="frow"><span class="sislbl" id="ciulbl">Ciudad</span><div class="tabs" id="tabs" role="group" aria-labelledby="ciulbl"></div></div>
+    <div class="frow"><span class="sislbl" id="sislbl">Sistema constructivo</span><div class="tabs sis" id="sis" role="group" aria-labelledby="sislbl"></div></div>
+  </div>
+
+  <div class="cerca" id="cerca" hidden aria-live="polite"></div>
+  <div class="wrap mapzone" id="vistaMapa">
+    <div class="fig" id="fig" aria-label="Mapa con las obras marcadas"></div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <div class="wrap" id="vistaLista" hidden></div>
+  <section class="wrap interiores" id="interiores" aria-labelledby="intTit" hidden>
+    <h2 id="intTit">Fotos de interiores</h2>
+    <p class="note">Algunos interiores de nuestras obras.</p>
+    <div class="intgrid" id="intgrid"></div>
+  </section>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <span>Estudio VARQ</span>
+    <span class="redes"><a href="https://www.instagram.com/estudio.varq/" target="_blank" rel="noopener">Instagram</a> <a href="https://www.tiktok.com/@estudio.varq" target="_blank" rel="noopener">TikTok</a> <a href="https://www.linkedin.com/in/jose-verellen-059500282" target="_blank" rel="noopener">LinkedIn</a> <a href="mailto:verellenarquitectura@gmail.com">verellenarquitectura@gmail.com</a></span>
+  </div>
+</footer>
+
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
+  <img id="lbImg" alt="">
+  <button type="button" class="cerrar" aria-label="Cerrar">✕</button>
+  <button type="button" class="ant" aria-label="Foto anterior">‹</button>
+  <button type="button" class="sig" aria-label="Foto siguiente">›</button>
+  <div class="pie" id="lbPie"></div>
+</div>
+<script>
+{
+// Cada obra nueva se agrega acá. grupo = ciudad (filtro). acceso:false + motivo = no se puede visitar (sale en el mapa, no en el recorrido).
+const OBRAS = [
+  {id:'casa-cye', nombre:'Casa CYE', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Hudson esq. Los Fresnos, Tandil', direccion:'Hudson esquina Los Fresnos', lat:-37.3220097, lng:-59.0943734, anio:'', desc:'', fotos:[
+    'fotos/casa-cye-3.jpg', 'fotos/casa-cye-4.jpg', {src:'fotos/casa-cye-2.jpg', foco:'center 62%'}, {src:'fotos/casa-cye-1.jpg', foco:'center 62%'}
+  ]},
+  {id:'el-refugio', nombre:'El Refugio', tipo:'Sistema constructivo: steel frame', grupo:'Tandil', zona:'Entresierras, Tandil', acceso:false, motivo:'queda en un barrio cerrado', direccion:'', lat:-37.35126, lng:-59.060865, anio:'', desc:'', fotos:[
+    'fotos/el-refugio-11.jpg', 'fotos/el-refugio-8.jpg', {src:'fotos/el-refugio-5.jpg', foco:'center 40%'}, 'fotos/el-refugio-10.jpg', 'fotos/el-refugio-4.jpg', 'fotos/el-refugio-1.jpg', 'fotos/el-refugio-9.jpg', {src:'fotos/el-refugio-6.jpg', foco:'center 40%'}, 'fotos/el-refugio-3.jpg', {src:'fotos/el-refugio-2.jpg', foco:'center 60%'}
+  ]},
+  {id:'los-fresnos', tour360:'https://app.lapentor.com/hudson-estudio-varq', nombre:'Los Fresnos', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Los Fresnos, a media cuadra de Hudson, Tandil', direccion:'Los Fresnos cerca de Hudson', lat:-37.321648, lng:-59.094794, anio:'', estado:'En construcción', desc:'', fotos:[
+    {src:'fotos/los-fresnos-3.jpg', tag:'Render'}, {src:'fotos/los-fresnos-1.jpg', tag:'Render'}, {src:'fotos/los-fresnos-2.jpg', tag:'Render'}, {src:'fotos/los-fresnos-4.jpg', tag:'Render'}, {src:'fotos/los-fresnos-5.jpg', tag:'Render'}, {src:'fotos/los-fresnos-6.jpg', tag:'Obra en construcción'}
+  ]},
+  {id:'estancias-del-pilar-255', nombre:'Estancias del Pilar 255', tipo:'Sistema constructivo: Retak', grupo:'Pilar', zona:'Country Estancias del Pilar, cerca de la ciudad de Pilar', acceso:false, motivo:'queda dentro de un country', direccion:'', lat:-34.489926, lng:-59.01187, anio:'', desc:'', fotos:[
+    'fotos/pilar-255-9.jpg', 'fotos/pilar-255-1.jpg', 'fotos/pilar-255-6.jpg', 'fotos/pilar-255-8.jpg', {src:'fotos/pilar-255-10.jpg', foco:'center 60%'}, 'fotos/pilar-255-7.jpg', {src:'fotos/pilar-255-2.jpg', foco:'center 40%'}, {src:'fotos/pilar-255-3.jpg', foco:'center 70%'}, 'fotos/pilar-255-5.jpg', {src:'fotos/pilar-255-4.jpg', foco:'center 60%'}
+  ]},
+  {id:'maipu-857', tour360:'https://app.lapentor.com/fideicomiso-maipu-857-estudio-varq', nombre:'Maipú 857', tipo:'Complejo de departamentos. Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Maipú 857, Tandil', direccion:'Maipú 857', lat:-37.3287572, lng:-59.1307636, anio:'', estado:'En construcción', desc:'', fotos:[
+    {src:'fotos/maipu-857-5.jpg', tag:'Render', ajuste:'contain'}, {src:'fotos/maipu-857-1.jpg', tag:'Render', ajuste:'contain'}, {src:'fotos/maipu-857-2.jpg', tag:'Render', ajuste:'contain'}, {src:'fotos/maipu-857-4.jpg', tag:'Render', ajuste:'contain'}, {src:'fotos/maipu-857-3.jpg', tag:'Render', ajuste:'contain'}, {src:'fotos/maipu-857-6.jpg', tag:'Obra en construcción', ajuste:'contain'}
+  ]},
+  {id:'casa-mr', nombre:'Casa MR', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Country Sierras del Tandil, cerca de Av. Fleming y La Pesquería, Tandil', acceso:false, motivo:'queda dentro del country Sierras del Tandil', direccion:'Country Sierras del Tandil', lat:-37.33475, lng:-59.099944, anio:'', desc:'', fotos:[
+    'fotos/casa-mr-3.jpg', 'fotos/casa-mr-9.jpg', 'fotos/casa-mr-5.jpg', {src:'fotos/casa-mr-1.jpg', foco:'center 65%'}, {src:'fotos/casa-mr-4.jpg', foco:'center 60%'}, 'fotos/casa-mr-6.jpg', {src:'fotos/casa-mr-2.jpg', foco:'center 55%'}, {src:'fotos/casa-mr-8.jpg', foco:'center 60%'}, {src:'fotos/casa-mr-7.jpg', foco:'center 50%'}]},
+  {id:'casa-del-bosque', nombre:'Casa del Bosque', grupo:'Tandil', zona:'Entresierras, Tandil', estado:'Proyecto, sin ejecutar', acceso:false, motivo:'es un proyecto y el terreno está en un barrio cerrado', direccion:'', lat:-37.3515757, lng:-59.0561721, anio:'', desc:'', fotos:[
+    {src:'fotos/casa-del-bosque-1.jpg', tag:'Render'}, {src:'fotos/casa-del-bosque-2.jpg', tag:'Render'}, {src:'fotos/casa-del-bosque-3.jpg', tag:'Render'}
+  ]},
+  {id:'vivienda-rural', nombre:'Vivienda rural / Puesto de campo', tipo:'Sistema constructivo: wood frame', grupo:'Juárez', zona:'Zona rural de La Negra, partido de Juárez', acceso:false, motivo:'queda en medio de un campo privado', direccion:'', lat:-37.8049078, lng:-59.4492625, anio:'', desc:'', fotos:[
+    'fotos/vivienda-rural-4.jpg', 'fotos/vivienda-rural-7.jpg', 'fotos/vivienda-rural-5.jpg', 'fotos/vivienda-rural-6.jpg', {src:'fotos/vivienda-rural-3.jpg', tag:'Durante la obra'}, {src:'fotos/vivienda-rural-1.jpg', tag:'Render'}, {src:'fotos/vivienda-rural-2.jpg', tag:'Render', ajuste:'contain'}
+  ]},
+  {id:'casa-nero', nombre:'Casa Nero', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Fidanza, entre Carlos Linstow y Holmberg, Tandil', direccion:'Fidanza entre Carlos Linstow y Holmberg', lat:-37.3249449, lng:-59.1039887, anio:'', estado:'Terminada', desc:'', fotos:[
+    {src:'fotos/casa-nero-3.jpg', foco:'center 45%'}, {src:'fotos/casa-nero-1.jpg', foco:'center 40%'}, {src:'fotos/casa-nero-2.jpg', foco:'center 40%'}
+  ]},
+  {id:'casa-froso', nombre:'Casa FROSO', tipo:'Sistema constructivo: steel frame', grupo:'Tandil', zona:'Barrio La Elena: Giuseppe Cimma cerca de De Roxas, Tandil', direccion:'Giuseppe Cimma cerca de De Roxas (barrio La Elena)', lat:-37.3324775, lng:-59.1857981, anio:'', estado:'Terminada', desc:'', fotos:[
+    'fotos/casa-froso-8.jpg', 'fotos/casa-froso-9.jpg', 'fotos/casa-froso-10.jpg', 'fotos/casa-froso-11.jpg', {src:'fotos/casa-froso-12.jpg', ajuste:'contain'}, {src:'fotos/casa-froso-13.jpg', ajuste:'contain'},
+    {src:'fotos/casa-froso-2.jpg', tag:'Durante la obra'}, {src:'fotos/casa-froso-3.jpg', tag:'Durante la obra'}, {src:'fotos/casa-froso-4.jpg', tag:'Durante la obra'}, {src:'fotos/casa-froso-1.jpg', tag:'Durante la obra', foco:'center 60%'}, {src:'fotos/casa-froso-5.jpg', tag:'Durante la obra', foco:'center 60%'}, {src:'fotos/casa-froso-6.jpg', tag:'Durante la obra', foco:'center 60%'}, {src:'fotos/casa-froso-7.jpg', tag:'Durante la obra', foco:'center 60%'}
+  ]},
+  {id:'casa-parasol', nombre:'Casa Parasol', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Reforma Universitaria 1707 esq. Los Fresnos, Tandil', direccion:'Reforma Universitaria 1707 esquina Los Fresnos', lat:-37.32566, lng:-59.0890951, anio:'', estado:'Terminada', desc:'', fotos:[
+    'fotos/casa-parasol-2.jpg', 'fotos/casa-parasol-3.jpg', 'fotos/casa-parasol-4.jpg', 'fotos/casa-parasol-5.jpg', 'fotos/casa-parasol-7.jpg', {src:'fotos/casa-parasol-6.jpg', foco:'center 40%'}, {src:'fotos/casa-parasol-1.jpg', tag:'Durante la obra', foco:'center 55%'}
+  ]},
+  {id:'casa-hg', nombre:'Casa HG', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Calle Los Girasoles (paralela a Los Maizales, hacia Las Moras), Tandil', direccion:'Calle Los Girasoles, paralela a Los Maizales', lat:-37.3531432, lng:-59.0562313, anio:'', estado:'Terminada', desc:'', fotos:['fotos/casa-hg-1.jpg',{src:'fotos/casa-hg-6.jpg',ajuste:'contain'},{src:'fotos/casa-hg-7.jpg',ajuste:'contain'},{src:'fotos/casa-hg-8.jpg',ajuste:'contain'},{src:'fotos/casa-hg-2.jpg',ajuste:'contain'},{src:'fotos/casa-hg-4.jpg',tag:'Durante la obra'},{src:'fotos/casa-hg-5.jpg',tag:'Durante la obra'}]},
+  {id:'taller-ceramica', nombre:'Taller de Cerámica', tipo:'Sistema constructivo: bloques de hormigón a la vista y hierro ángulo', grupo:'Tandil', zona:'Massini 660, entre C. Fontana y C. Domínguez, Tandil', direccion:'Massini 660, entre C. Fontana y C. Domínguez', lat:-37.327861, lng:-59.095972, anio:'', estado:'Terminada', desc:'', fotos:[{src:'fotos/taller-ceramica-1.jpg',ajuste:'contain'},{src:'fotos/taller-ceramica-2.jpg',ajuste:'contain'},{src:'fotos/taller-ceramica-3.jpg',ajuste:'contain'},{src:'fotos/taller-ceramica-4.jpg',ajuste:'contain'},'fotos/taller-ceramica-5.jpg',{src:'fotos/taller-ceramica-6.jpg',ajuste:'contain'},{src:'fotos/taller-ceramica-7.jpg',ajuste:'contain'},{src:'fotos/taller-ceramica-8.jpg',ajuste:'contain'},{src:'fotos/taller-ceramica-9.jpg',ajuste:'contain'}]},
+  {id:'la-rosada', nombre:'La Rosada', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Calle Grecia, cerca de Cereseto, Tandil', direccion:'Calle Grecia, cerca de Cereseto', lat:-37.364833, lng:-59.124111, anio:'', estado:'Terminada', desc:'', fotos:['fotos/la-rosada-1.jpg','fotos/la-rosada-2.jpg',{src:'fotos/la-rosada-3.jpg',ajuste:'contain'},{src:'fotos/la-rosada-4.jpg',ajuste:'contain'},{src:'fotos/la-rosada-5.jpg',ajuste:'contain'},{src:'fotos/la-rosada-6.jpg',ajuste:'contain'},{src:'fotos/la-rosada-7.jpg',tag:'Durante la obra'}]},
+  {id:'casa-mg', nombre:'Casa MG', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Esquerdo casi esquina Los Ceibos, Tandil', direccion:'Esquerdo casi esquina Los Ceibos', lat:-37.318611, lng:-59.072333, anio:'', estado:'Terminada', desc:'', fotos:['fotos/casa-mg-1.jpg',{src:'fotos/casa-mg-2.jpg',ajuste:'contain'},{src:'fotos/casa-mg-3.jpg',ajuste:'contain'},{src:'fotos/casa-mg-5.jpg',ajuste:'contain'},{src:'fotos/casa-mg-6.jpg',ajuste:'contain'}]},
+  {id:'cordobita', nombre:'Cordobita', tipo:'Sistema constructivo: mixto, ladrillo hueco y Retak', grupo:'Tandil', zona:'Barrio Villa Cordobita: Gustavo Cerati cerca de Miguel Abuelo, Tandil', direccion:'Gustavo Cerati cerca de Miguel Abuelo (Villa Cordobita)', lat:-37.339, lng:-59.163611, anio:'', estado:'Terminada', desc:'', fotos:[{src:'fotos/cordobita-1.jpg',ajuste:'contain'},{src:'fotos/cordobita-2.jpg',ajuste:'contain'},{src:'fotos/cordobita-3.jpg',ajuste:'contain'},{src:'fotos/cordobita-4.jpg',ajuste:'contain'},{src:'fotos/cordobita-5.jpg',ajuste:'contain'}]},
+  {id:'casa-bm', nombre:'Casa BM', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Los Pinos 1481, entre Las Orquídeas y Los Corales, Tandil', direccion:'Los Pinos 1481, entre Las Orquídeas y Los Corales', lat:-37.3269581, lng:-59.0765082, anio:'', estado:'Terminada', desc:'', fotos:['fotos/casa-bm-7.jpg','fotos/casa-bm-8.jpg','fotos/casa-bm-9.jpg',{src:'fotos/casa-bm-1.jpg',tag:'Durante la obra'},{src:'fotos/casa-bm-2.jpg',tag:'Durante la obra'},{src:'fotos/casa-bm-3.jpg',tag:'Durante la obra'},{src:'fotos/casa-bm-4.jpg',tag:'Durante la obra'},{src:'fotos/casa-bm-5.jpg',tag:'Durante la obra'},{src:'fotos/casa-bm-6.jpg',tag:'Durante la obra',ajuste:'contain'}]},
+  {id:'los-valles', nombre:'Los Valles', tipo:'Sistema constructivo: Retak', grupo:'Gardey', zona:'Zona rural de Gardey, partido de Tandil', acceso:false, motivo:'queda dentro de un campo privado', direccion:'', lat:-37.208389, lng:-59.427222, anio:'', estado:'Terminada', desc:'', fotos:[{src:'fotos/los-valles-1.jpg',ajuste:'contain'},{src:'fotos/los-valles-2.jpg',ajuste:'contain'},{src:'fotos/los-valles-3.jpg',ajuste:'contain'},'fotos/los-valles-4.jpg','fotos/los-valles-5.jpg']},
+  {id:'casa-mt', nombre:'Casa MT', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Pje. Mercedes Sosa 3170, cerca de La Blanca, Tandil', direccion:'Pje. Mercedes Sosa 3170, cerca de La Blanca', lat:-37.30125, lng:-59.086528, anio:'', estado:'Terminada', desc:'', fotos:['fotos/casa-mt-1.jpg','fotos/casa-mt-2.jpg',{src:'fotos/casa-mt-3.jpg',ajuste:'contain'}]},
+  {id:'las-mostazas', nombre:'Las Mostazas', tipo:'Sistema constructivo: ladrillo hueco y ladrillo común', grupo:'Lobería', zona:'Zona rural cerca de la ciudad de Lobería', acceso:false, motivo:'queda en medio de un campo privado', direccion:'', lat:-37.915417, lng:-58.855417, anio:'', estado:'Terminada', desc:'', fotos:[{src:'fotos/las-mostazas-1.jpg',tag:'Durante la obra',ajuste:'contain'},{src:'fotos/las-mostazas-2.jpg',tag:'Durante la obra'},{src:'fotos/las-mostazas-3.jpg',ajuste:'contain'},{src:'fotos/las-mostazas-4.jpg',ajuste:'contain'},{src:'fotos/las-mostazas-7.jpg',tag:'Durante la obra',ajuste:'contain'}]},
+  {id:'chacabuco-75', nombre:'Chacabuco 75', tipo:'Reforma. Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Chacabuco 75, casi esquina Constitución, frente a la plaza, Tandil', direccion:'Chacabuco 75, casi esquina Constitución, frente a la plaza', lat:-37.333722, lng:-59.135333, anio:'', estado:'Terminada', desc:'', fotos:['fotos/chacabuco-75-1.jpg',{src:'fotos/chacabuco-75-2.jpg',ajuste:'contain'},{src:'fotos/chacabuco-75-3.jpg',ajuste:'contain'},{src:'fotos/chacabuco-75-4.jpg',ajuste:'contain'},{src:'fotos/chacabuco-75-5.jpg',tag:'Durante la obra',ajuste:'contain'},{src:'fotos/chacabuco-75-6.jpg',tag:'Durante la obra',ajuste:'contain'},{src:'fotos/chacabuco-75-7.jpg',tag:'Antes de la reforma',ajuste:'contain'}]},
+  {id:'la-orilla', nombre:'La Orilla', tipo:'Sistema constructivo: steel frame', grupo:'Tandil', zona:'Cerro de la Virgen, a orillas de la laguna, Tandil', acceso:false, motivo:'queda dentro de una propiedad privada', direccion:'', lat:-37.301806, lng:-59.224944, anio:'', estado:'Terminada', desc:'', fotos:['fotos/la-orilla-1.jpg','fotos/la-orilla-2.jpg',{src:'fotos/la-orilla-3.jpg',ajuste:'contain'},'fotos/la-orilla-4.jpg',{src:'fotos/la-orilla-5.jpg',ajuste:'contain'},{src:'fotos/la-orilla-6.jpg',ajuste:'contain'},{src:'fotos/la-orilla-7.jpg',ajuste:'contain'},{src:'fotos/la-orilla-8.jpg',ajuste:'contain'},{src:'fotos/la-orilla-9.jpg',tag:'Render',ajuste:'contain'}]},
+  {id:'casa-gaona', nombre:'Casa Gaona', tipo:'Sistema constructivo: steel frame', grupo:'Tandil', zona:'Los Aromos, entre Av. Reforma Universitaria y la Ruta 226, Tandil', estado:'Proyecto, sin ejecutar', acceso:false, motivo:'es un proyecto y todavía no está construida', direccion:'Los Aromos, entre Av. Reforma Universitaria y la Ruta 226', lat:-37.327528, lng:-59.089889, tour360:'https://app.lapentor.com/sphere/barrio-el-paraiso-estudio-varq', anio:'', desc:'', fotos:[{src:'fotos/casa-gaona-1.jpg',tag:'Render'},{src:'fotos/casa-gaona-2.jpg',tag:'Render'},{src:'fotos/casa-gaona-3.jpg',tag:'Render'},{src:'fotos/casa-gaona-4.jpg',tag:'Render'}]},
+  {id:'casa-mym', nombre:'Casa MYM', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Los Nogales esquina Domínguez, Tandil', estado:'Proyecto, sin ejecutar', acceso:false, motivo:'es un proyecto y todavía no está construida', direccion:'Los Nogales esquina Domínguez', lat:-37.3187405, lng:-59.084187, tour360:'https://app.lapentor.com/sphere/los-nogales-esq-domnguez-estudio-varq', anio:'', desc:'', fotos:[{src:'fotos/casa-mym-4.jpg',tag:'Render'},{src:'fotos/casa-mym-3.jpg',tag:'Render'},{src:'fotos/casa-mym-1.jpg',tag:'Render'},{src:'fotos/casa-mym-2.jpg',tag:'Render'}]},
+  {id:'casa-las-orquideas', nombre:'Casa Las Orquídeas', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Los Pinos, cerca de Las Orquídeas, Tandil', estado:'Proyecto, sin ejecutar', acceso:false, motivo:'es un proyecto y todavía no está construida', direccion:'Los Pinos, cerca de Las Orquídeas', lat:-37.3258314, lng:-59.0769846, tour360:'https://app.lapentor.com/sphere/las-orquideas-estudio-varq', anio:'', desc:'', fotos:[{src:'fotos/casa-las-orquideas-3.jpg',tag:'Render'},{src:'fotos/casa-las-orquideas-1.jpg',tag:'Render'},{src:'fotos/casa-las-orquideas-2.jpg',tag:'Render'},{src:'fotos/casa-las-orquideas-4.jpg',tag:'Render'}]},
+  {id:'casa-jt', nombre:'Casa JT', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Tandil', zona:'Las Margaritas, cerca de Los Pinos, Tandil', estado:'Terminada', direccion:'Las Margaritas, cerca de Los Pinos', lat:-37.328889, lng:-59.073583, anio:'', desc:'', fotos:[]},
+  {id:'casa-festa', nombre:'Casa Festa', tipo:'Casa de verano y de fin de semana. Sistema constructivo: ladrillo hueco', grupo:'Miramar', zona:'Country en Miramar', acceso:false, motivo:'queda dentro de un country', direccion:'', lat:-38.257189, lng:-57.80379, anio:'', estado:'Terminada', desc:'', fotos:[
+    {src:'fotos/casa-festa-1.jpg', tag:'Render'}, {src:'fotos/casa-festa-4.jpg', tag:'Render'}, {src:'fotos/casa-festa-2.jpg', tag:'Render'}, {src:'fotos/casa-festa-5.jpg', tag:'Render'}, {src:'fotos/casa-festa-3.jpg', tag:'Render'}, {src:'fotos/casa-festa-6.jpg', tag:'Durante la obra'}
+  ]},
+  {id:'casa-ssr', nombre:'Casa SSR', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Balneario San Cayetano', zona:'Los Eucaliptus esq. Las Martinetas, Balneario San Cayetano', direccion:'Los Eucaliptus esquina Las Martinetas', lat:-38.748256, lng:-59.4274957, anio:'', desc:'', fotos:[
+    'fotos/casa-ssr-7.jpg', 'fotos/casa-ssr-3.jpg', 'fotos/casa-ssr-6.jpg', {src:'fotos/casa-ssr-4.jpg', foco:'center 45%'}, {src:'fotos/casa-ssr-2.jpg', foco:'center 35%'}, {src:'fotos/casa-ssr-1.jpg', foco:'center 35%'}, {src:'fotos/casa-ssr-5.jpg', foco:'center 30%'}
+  ]},
+  {id:'casa-nielsen', nombre:'Casa Nielsen', tipo:'Sistema constructivo: ladrillo hueco', grupo:'Balneario San Cayetano', zona:'Balneario San Cayetano', direccion:'', lat:-38.747713, lng:-59.432903, anio:'', estado:'En construcción', desc:'', fotos:[
+    {src:'fotos/casa-nielsen-1.jpg', tag:'Render'}, {src:'fotos/casa-nielsen-4.jpg', tag:'Render'}, {src:'fotos/casa-nielsen-2.jpg', tag:'Render'}, {src:'fotos/casa-nielsen-3.jpg', tag:'Render'}, {src:'fotos/casa-nielsen-5.jpg', tag:'Obra en construcción', foco:'center 40%'}, {src:'fotos/casa-nielsen-10.jpg', tag:'Obra en construcción', foco:'center 55%'}, {src:'fotos/casa-nielsen-6.jpg', tag:'Obra en construcción', foco:'center 55%'}, {src:'fotos/casa-nielsen-7.jpg', tag:'Obra en construcción'}, {src:'fotos/casa-nielsen-8.jpg', tag:'Obra en construcción'}]},
+  {id:'casa-av', nombre:'Casa AV', tipo:'Sistema constructivo: ladrillo hueco y ladrillo común', grupo:'Balneario San Cayetano', zona:'Los Eucaliptus casi esquina Los Tamariscos, Balneario San Cayetano', direccion:'Los Eucaliptus casi esquina Los Tamariscos', lat:-38.748411, lng:-59.433137, anio:'', desc:'', fotos:[
+    {src:'fotos/casa-av-1.jpg', foco:'center 55%'}, {src:'fotos/casa-av-2.jpg', foco:'center 40%'}, {src:'fotos/casa-av-4.jpg', foco:'center 55%'}, {src:'fotos/casa-av-5.jpg', foco:'center 65%'}, {src:'fotos/casa-av-3.jpg', foco:'center 55%'}, {src:'fotos/casa-av-7.jpg', foco:'center 40%'}, 'fotos/casa-av-6.jpg'
+  ]}
+];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hasLoc = o => o.lat != null && o.lng != null;
+const numDe = o => OBRAS.indexOf(o) + 1;
+const gmaps = o => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.lat + ',' + o.lng);
+const ciudades = [...new Set(OBRAS.map(o => o.grupo || 'Otras'))];
+const TODAS = '';
+let ciudad = TODAS, vista = 'mapa', sel = null, sistema = TODAS;
+// Sistemas constructivos (salen del texto de "tipo"; una obra mixta entra en varios)
+const SISTEMAS = [['Retak', /retak/i], ['Ladrillo hueco', /ladrillo hueco/i], ['Ladrillo común', /ladrillo com[uú]n/i], ['Steel frame', /steel frame/i], ['Wood frame', /wood frame/i], ['Bloques de hormigón', /bloques de hormig/i]];
+const sistemasDe = o => SISTEMAS.filter(([, re]) => re.test(o.tipo || '')).map(([n]) => n);
+const sistemas = SISTEMAS.map(([n]) => n).filter(n => OBRAS.some(o => sistemasDe(o).includes(n)));
+const pasaSis = o => sistema === TODAS || sistemasDe(o).includes(sistema);
+
+document.getElementById('count').innerHTML =
+  `<div><b>${OBRAS.length}</b><span>obras</span></div>` +
+  `<div><b>${ciudades.length}</b><span>${ciudades.length === 1 ? 'ciudad' : 'ciudades'}</span></div>`;
+
+const visibles = () => OBRAS.filter(o => pasaSis(o) && (ciudad === TODAS || (o.grupo || 'Otras') === ciudad));
+
+// Piezas compartidas
+const casa = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Fotos a cargar">
+  <rect width="400" height="300" fill="var(--grid)"/>
+  <g fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M70 230 L70 140 L200 70 L330 140 L330 230 Z"/><path d="M55 148 L200 62 L345 148"/>
+    <rect x="175" y="165" width="50" height="65"/><rect x="100" y="155" width="50" height="40"/><rect x="250" y="155" width="50" height="40"/>
+    <line x1="30" y1="230" x2="370" y2="230" stroke-width="3.5"/></g>
+  <text x="200" y="272" text-anchor="middle" font-size="16" font-weight="600" fill="var(--soft)" font-family="Jost,sans-serif">Fotos a cargar</text></svg>`;
+const cartel = o => o.estado ? `<div class="cartel${o.estado === 'En construcción' ? '' : o.estado.startsWith('Proyecto') ? ' proy' : ' ok'}">${esc(o.estado)}</div>` : '';
+const aviso = o => /^Proyecto/.test(o.estado || '') ? `<p class="aviso">No pases a ver el lugar<span>Es un proyecto y todavía no está construida. Te mostramos dónde va a estar.</span></p>` : o.acceso === false ? `<p class="aviso">Esta casa no la vas a poder visitar<span>${esc(o.motivo ? 'Porque ' + o.motivo + '.' : '')} Te mostramos dónde está igual.</span></p>` : '';
+const gal = o => `
+  <div class="gal" tabindex="0" aria-label="Fotos de ${esc(o.nombre)}">
+    ${o.fotos.length ? o.fotos.map((f, i) => `<figure class="ph"><img src="${esc(f.src || f)}" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}" alt="${esc(o.nombre)}, ${f.tag ? esc(f.tag.toLowerCase()) : 'foto'} ${i+1}" loading="lazy">${f.tag ? `<figcaption>${esc(f.tag)}</figcaption>` : ''}</figure>`).join('') : casa}
+  </div>
+  ${o.fotos.length > 1 ? `<div class="galnav"><button type="button" data-d="-1" aria-label="Foto anterior">‹</button><span>${o.fotos.length} fotos</span><button type="button" data-d="1" aria-label="Foto siguiente">›</button></div>` : ''}`;
+const ficha = (o, enMapa) => `
+  ${cartel(o)}${gal(o)}
+  <div class="body">
+    <div class="title"><span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span><h3>${esc(o.nombre)}</h3></div>
+    ${o.tipo ? `<p class="meta"><strong>${esc(o.tipo)}</strong></p>` : ''}
+    <p class="meta">${o.zona ? esc(o.zona) : '<span class="pend">Ubicación a cargar</span>'}</p>
+    ${aviso(o)}
+    ${o.desc ? `<p class="desc">${esc(o.desc)}</p>` : ''}
+    <div class="acts">
+      ${o.tour360 ? `<a class="ghost" href="${esc(o.tour360)}" target="_blank" rel="noopener">Recorrido virtual 360°</a>` : ''}
+      ${hasLoc(o) ? `<a class="ghost" href="${esc(gmaps(o))}" target="_blank" rel="noopener">Ver en Google Maps</a>` : ''}
+      ${!enMapa && hasLoc(o) ? `<button type="button" class="ghost" data-vermapa="${esc(o.id)}" style="background:none;cursor:pointer">Ver en el mapa</button>` : ''}
+    </div>
+  </div>`;
+
+// Filtro por ciudad
+const tabs = document.getElementById('tabs');
+const pintarTabs = () => {
+  const cs = ciudades.filter(c => OBRAS.some(o => pasaSis(o) && (o.grupo || 'Otras') === c));
+  if (ciudad !== TODAS && !cs.includes(ciudad)) ciudad = TODAS;
+  tabs.innerHTML = [TODAS, ...cs].map(c => `<button type="button" class="tab" aria-pressed="${c === ciudad}" aria-selected="${c === ciudad}" data-c="${esc(c)}">${c === TODAS ? 'Todas' : esc(c)}</button>`).join('');
+};
+tabs.addEventListener('click', ev => { const b = ev.target.closest('.tab'); if (!b) return; ciudad = b.dataset.c; sel = null; render(); });
+const sisEl = document.getElementById('sis');
+const pintarSis = () => {
+  sisEl.innerHTML = [TODAS, ...sistemas].map(c => `<button type="button" class="tab" aria-pressed="${c === sistema}" aria-selected="${c === sistema}" data-s="${esc(c)}">${c === TODAS ? 'Todos' : esc(c)}</button>`).join('');
+};
+sisEl.addEventListener('click', ev => { const b = ev.target.closest('.tab'); if (!b) return; sistema = b.dataset.s; sel = null; render(); });
+
+// Vistas
+const vMapa = document.getElementById('vMapa'), vLista = document.getElementById('vLista');
+const setVista = v => { vista = v; vMapa.setAttribute('aria-pressed', v === 'mapa'); vLista.setAttribute('aria-pressed', v === 'lista'); document.getElementById('vistaMapa').hidden = v !== 'mapa'; document.getElementById('vistaLista').hidden = v !== 'lista'; vInt.setAttribute('aria-pressed', v === 'int'); document.getElementById('interiores').hidden = v !== 'int'; document.querySelectorAll('.filtros .frow').forEach(r => r.hidden = v === 'int'); document.getElementById('cerca').hidden = true; if (v !== 'int') render(); };
+const vInt = document.getElementById('vInt');
+vInt.addEventListener('click', () => setVista('int'));
+vMapa.addEventListener('click', () => setVista('mapa'));
+vLista.addEventListener('click', () => setVista('lista'));
+
+// Panel al lado del mapa
+const panel = document.getElementById('panel');
+const routeHTML = obs => {
+  const ruta = obs.filter(o => hasLoc(o) && o.acceso !== false);
+  if (ciudad === TODAS) return `<p class="note">Elegí una ciudad arriba para armar el recorrido en Google Maps.</p>`;
+  if (!ruta.length) return `<a class="btn" aria-disabled="true">Sin recorrido: no hay obras para visitar</a>`;
+  // ordenar por cercanía (vecino más próximo) para que el recorrido sea corto
+  const cLat = ruta.reduce((a, o) => a + o.lat, 0) / ruta.length, cLng = ruta.reduce((a, o) => a + o.lng, 0) / ruta.length;
+  const ini = ruta.reduce((a, o) => Math.hypot(o.lat - cLat, o.lng - cLng) > Math.hypot(a.lat - cLat, a.lng - cLng) ? o : a); // arranca en una punta
+  const orden = [ini], resto = ruta.filter(o => o !== ini);
+  while (resto.length) {
+    const u = orden[orden.length - 1];
+    let k = 0, best = Infinity;
+    resto.forEach((o, i) => { const d = (o.lat - u.lat) ** 2 + ((o.lng - u.lng) * Math.cos(u.lat * Math.PI / 180)) ** 2; if (d < best) { best = d; k = i; } });
+    orden.push(resto.splice(k, 1)[0]);
+  }
+  // 2-opt: da vuelta tramos del camino mientras eso lo acorte (evita idas y vueltas)
+  const dd = (a, b) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180));
+  for (let mejoro = true, vueltas = 0; mejoro && vueltas < 50; vueltas++) {
+    mejoro = false;
+    for (let i = 0; i < orden.length - 2; i++) for (let j = i + 2; j < orden.length; j++) {
+      const antes = dd(orden[i], orden[i+1]) + (j + 1 < orden.length ? dd(orden[j], orden[j+1]) : 0);
+      const despues = dd(orden[i], orden[j]) + (j + 1 < orden.length ? dd(orden[i+1], orden[j+1]) : 0);
+      if (despues < antes - 1e-9) { orden.splice(i + 1, j - i, ...orden.slice(i + 1, j + 1).reverse()); mejoro = true; }
+    }
+  }
+  const tramos = [];
+  const nT = Math.ceil(orden.length / 10), tam = Math.ceil(orden.length / nT);
+  for (let i = 0; i < orden.length; i += tam) tramos.push(orden.slice(i, i + tam));
+  const link = t => { const pts = t.map(o => o.lat + ',' + o.lng);
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(pts[pts.length - 1]) +
+      (pts.length > 1 ? '&waypoints=' + encodeURIComponent(pts.slice(0, -1).join('|')) : ''); };
+  const btns = tramos.length === 1
+    ? `<a class="btn" href="${esc(link(tramos[0]))}" target="_blank" rel="noopener">Abrir el recorrido en Google Maps</a>`
+    : tramos.map((t, i) => `<a class="btn" href="${esc(link(t))}" target="_blank" rel="noopener">Recorrido parte ${i + 1} de ${tramos.length} (${t.length} obras)</a>`).join('');
+  return `${btns}
+    <p class="note">Sale desde donde estés y pasa por ${ruta.length === 1 ? 'la obra que se puede' : 'las ' + ruta.length + ' obras que se pueden'} ver desde la calle${tramos.length > 1 ? ', en ' + tramos.length + ' partes porque Google Maps acepta hasta 10 paradas por recorrido' : ''}. Las marcadas con círculo blanco no se pueden visitar.</p>`;
+};
+const pintarPanel = () => {
+  if (sel) {
+    panel.innerHTML = `<button type="button" class="back" id="back">← Volver a la lista</button><article class="sheet">${ficha(sel, true)}</article>`;
+    return;
+  }
+  const obs = visibles();
+  panel.innerHTML = `<h2>${ciudad === TODAS ? 'Todas las obras' : 'Obras en ' + esc(ciudad)}${sistema === TODAS ? '' : ' · ' + esc(sistema)}</h2>
+    <ol class="list">${obs.map(o => `<li><button type="button" data-sel="${esc(o.id)}"><span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span>
+      <span>${esc(o.nombre)}<small>${o.estado ? esc(o.estado) + '. ' : ''}${esc(o.zona || o.grupo)}${o.acceso === false ? '. No se puede visitar' : ''}${distDe(o)}</small></span></button></li>`).join('')}</ol>
+    ${routeHTML(obs)}`;
+};
+panel.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-sel]'); if (b) { elegir(b.dataset.sel); return; }
+  if (ev.target.closest('#back')) { sel = null; pintarPanel(); draw(); }
+});
+const elegir = id => {
+  sel = OBRAS.find(o => o.id === id) || null;
+  if (sel && ciudad !== TODAS && (sel.grupo || 'Otras') !== ciudad) ciudad = sel.grupo || 'Otras';
+  if (sel && ciudad === TODAS) ciudad = sel.grupo || 'Otras';
+  pintarTabs(); pintarPanel(); draw(); if (sel) irA(sel);
+  if (window.innerWidth < 861) panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+};
+
+// Mapa real (Leaflet). Lejos: un punto por ciudad con la cantidad de obras. Cerca: un punto por obra.
+const fig = document.getElementById('fig');
+const map = L.map(fig, {zoomControl: true, scrollWheelZoom: false, worldCopyJump: true});
+const capas = {
+  'Mapa': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {maxZoom: 19, subdomains: 'abcd', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}),
+  'Satélite': L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 18, attribution: 'Imágenes &copy; Esri'}),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 18}),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 18, opacity: .7})
+  ])
+};
+capas['Mapa'].addTo(map);
+L.control.layers(capas, null, {position: 'topright'}).addTo(map);
+L.control.scale({imperial: false, position: 'bottomleft'}).addTo(map);
+// la rueda del mouse hace zoom recién después de tocar el mapa (así la página se puede bajar sin trabarse)
+map.on('click focus', () => map.scrollWheelZoom.enable());
+fig.addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
+
+const capaObras = L.layerGroup().addTo(map);
+const ZOOM_CIUDAD = 10; // más lejos que esto se agrupa por ciudad
+const icono = (html, cls, r) => L.divIcon({className: 'pin ' + cls, html, iconSize: [r * 2, r * 2], iconAnchor: [r, r]});
+const draw = (encuadrar) => {
+  if (vista !== 'mapa') return;
+  map.invalidateSize();
+  const obs = visibles().filter(hasLoc);
+  if (encuadrar) {
+    const pts = [...obs.map(o => [o.lat, o.lng]), ...(yo ? [[yo.lat, yo.lng]] : [])];
+    if (sel) map.setView([sel.lat, sel.lng], Math.max(map.getZoom(), 16));
+    else if (pts.length === 1) map.setView(pts[0], 15);
+    else if (pts.length) map.fitBounds(pts, {padding: [40, 40], maxZoom: 16});
+    else map.setView([-37.3, -59.1], 7);
+  }
+  capaObras.clearLayers();
+  if (map.getZoom() < ZOOM_CIUDAD) {
+    const cs = [...new Set(obs.map(o => o.grupo || 'Otras'))];
+    cs.forEach(c => {
+      const os = obs.filter(o => (o.grupo || 'Otras') === c);
+      const lat = os.reduce((a, o) => a + o.lat, 0) / os.length, lng = os.reduce((a, o) => a + o.lng, 0) / os.length;
+      L.marker([lat, lng], {icon: icono(`<span>${os.length}</span>`, 'ciudad', 20), title: c, keyboard: true})
+        .bindTooltip(esc(c), {permanent: true, direction: 'right', offset: [18, 0], className: 'rot'})
+        .on('click', () => { ciudad = c; sel = null; render(); })
+        .addTo(capaObras);
+    });
+  } else {
+    obs.forEach(o => {
+      const on = sel === o;
+      L.marker([o.lat, o.lng], {icon: icono(`<span>${numDe(o)}</span>`, (o.acceso === false ? 'out' : '') + (on ? ' on' : ''), on ? 18 : 15), title: o.nombre, keyboard: true, zIndexOffset: on ? 1000 : 0})
+        .bindTooltip(esc(o.nombre), {permanent: on || map.getZoom() >= 16, direction: 'top', offset: [0, -16], className: 'rot'})
+        .on('click', () => elegir(o.id))
+        .addTo(capaObras);
+    });
+  }
+};
+let ultimoZoom = null;
+map.on('zoomend', () => { const z = map.getZoom(); if (ultimoZoom === null || (z < ZOOM_CIUDAD) !== (ultimoZoom < ZOOM_CIUDAD) || (z >= 16) !== (ultimoZoom >= 16)) draw(); ultimoZoom = z; });
+const irA = o => { map.flyTo([o.lat, o.lng], Math.max(map.getZoom(), 16), {duration: .8}); };
+
+// Mi ubicación: muestra dónde está quien mira y cuál es la obra más cercana
+let yo = null, capaYo = null;
+const cercaEl = document.getElementById('cerca');
+const km = d => d < 1 ? Math.round(d * 1000 / 10) * 10 + ' m' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' km';
+const distancia = (a, b) => map.distance([a.lat, a.lng], [b.lat, b.lng]) / 1000;
+const BotonYo = L.Control.extend({options: {position: 'topleft'}, onAdd() {
+  const b = L.DomUtil.create('button', 'yo-btn');
+  b.type = 'button'; b.innerHTML = '<span aria-hidden="true">◎</span> Mi ubicación'; b.title = 'Ver dónde estoy y la obra más cercana';
+  L.DomEvent.disableClickPropagation(b);
+  b.addEventListener('click', buscarme);
+  return b; }});
+new BotonYo().addTo(map);
+function buscarme() {
+  if (!navigator.geolocation) { mostrarCerca('<p>Este navegador no puede mostrar tu ubicación.</p>'); return; }
+  mostrarCerca('<p>Buscando dónde estás…</p>');
+  navigator.geolocation.getCurrentPosition(p => {
+    yo = {lat: p.coords.latitude, lng: p.coords.longitude};
+    if (capaYo) capaYo.remove();
+    capaYo = L.layerGroup([
+      L.circle([yo.lat, yo.lng], {radius: Math.min(p.coords.accuracy, 2000), color: '#1a73e8', weight: 1, fillOpacity: .12, interactive: false}),
+      L.circleMarker([yo.lat, yo.lng], {radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1}).bindTooltip('Estás acá', {direction: 'top', offset: [0, -8]})
+    ]).addTo(map);
+    const conLoc = OBRAS.filter(hasLoc).map(o => ({o, d: distancia(yo, o)})).sort((a, b) => a.d - b.d);
+    const visit = conLoc.filter(x => x.o.acceso !== false && !/^Proyecto/.test(x.o.estado || ''));
+    const cerca = visit[0] || conLoc[0];
+    if (!cerca) { mostrarCerca('<p>Todavía no hay obras en el mapa.</p>'); return; }
+    const cuantas = visit.filter(x => x.d <= 5).length;
+    const o = cerca.o;
+    mostrarCerca(`<p><b>La obra más cercana que podés ver desde la calle es ${esc(o.nombre)}</b>, a ${km(cerca.d)} de donde estás${o.zona ? ' (' + esc(o.zona) + ')' : ''}.${cuantas > 1 ? ' Tenés ' + cuantas + ' obras a menos de 5 km.' : ''}</p>
+      <div class="acts"><button type="button" class="ghost" data-sel="${esc(o.id)}">Ver la obra</button><a class="ghost" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(o.lat + ',' + o.lng)}" target="_blank" rel="noopener">Cómo llegar</a></div>`);
+    sel = null; ciudad = TODAS; sistema = TODAS; pintarSis(); pintarTabs(); pintarPanel();
+    map.fitBounds([[yo.lat, yo.lng], [o.lat, o.lng]], {padding: [60, 60], maxZoom: 16});
+    draw();
+  }, err => {
+    mostrarCerca(err.code === 1
+      ? '<p>No pudimos ver tu ubicación porque el permiso está bloqueado. Activalo en el navegador (el candado al lado de la dirección) y volvé a tocar «Mi ubicación».</p>'
+      : '<p>No pudimos encontrar tu ubicación. Probá de nuevo en un momento.</p>');
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+}
+function mostrarCerca(html) { cercaEl.innerHTML = `<button type="button" class="x" aria-label="Cerrar aviso">✕</button>${html}`; cercaEl.hidden = false; }
+cercaEl.addEventListener('click', ev => {
+  if (ev.target.closest('.x')) { cercaEl.hidden = true; return; }
+  const b = ev.target.closest('[data-sel]'); if (b) elegir(b.dataset.sel);
+});
+const distDe = o => yo && hasLoc(o) ? ' · a ' + km(distancia(yo, o)) : '';
+
+// Lista de tarjetas agrupadas por ciudad
+const pintarLista = () => {
+  const obs = visibles();
+  const cs = [...new Set(obs.map(o => o.grupo || 'Otras'))];
+  document.getElementById('vistaLista').innerHTML = cs.map(c => `
+    <section class="group"><h2>${esc(c)}</h2><div class="cards">
+    ${obs.filter(o => (o.grupo || 'Otras') === c).map(o => `<article class="obra" id="${esc(o.id)}">${ficha(o, false)}</article>`).join('')}
+    </div></section>`).join('');
+};
+document.getElementById('vistaLista').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-vermapa]'); if (!b) return;
+  setVista('mapa'); elegir(b.dataset.vermapa); document.getElementById('vistaMapa').scrollIntoView({behavior: 'smooth'});
+});
+
+
+// Fotos de interiores: sueltas, mezcladas y sin decir de qué obra son (pedido de Jose)
+document.getElementById('intgrid').innerHTML = ['fotos/interiores/interior-01.jpg','fotos/interiores/interior-02.jpg','fotos/interiores/interior-03.jpg','fotos/interiores/interior-04.jpg','fotos/interiores/interior-05.jpg','fotos/interiores/interior-06.jpg','fotos/interiores/interior-07.jpg','fotos/interiores/interior-08.jpg','fotos/interiores/interior-09.jpg','fotos/interiores/interior-10.jpg'].map((f, i) => `<figure class="ph"><img src="${f}" alt="Interior, foto ${i + 1}" loading="lazy"></figure>`).join('');
+const render = () => { pintarSis(); pintarTabs(); if (vista === 'mapa') { pintarPanel(); draw(true); } else pintarLista(); };
+render();
+
+// Galería: botones y flechas
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('.galnav button'); if (!b) return;
+  const gl = b.parentElement.previousElementSibling;
+  gl.scrollBy({left: gl.clientWidth * Number(b.dataset.d), behavior: 'smooth'});
+});
+document.addEventListener('keydown', ev => {
+  const gl = ev.target.closest && ev.target.closest('.gal'); if (!gl) return;
+  if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); gl.scrollBy({left: gl.clientWidth * (ev.key === 'ArrowRight' ? 1 : -1), behavior: 'smooth'}); }
+});
+}
+
+// Foto ampliada: tocar una foto la abre en grande. Pellizcar o doble toque para hacer zoom; deslizar para pasar de foto.
+{
+  const lb = document.getElementById('lb'), im = document.getElementById('lbImg'), pie = document.getElementById('lbPie');
+  let lista = [], i = 0, z = 1, tx = 0, ty = 0, volver = null;
+  const pintar = () => { im.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; lb.classList.toggle('zoom', z > 1); };
+  const reset = () => { z = 1; tx = 0; ty = 0; pintar(); };
+  const mostrar = k => { i = (k + lista.length) % lista.length; const f = lista[i]; im.src = f.src; im.alt = f.alt;
+    pie.textContent = (f.tag ? f.tag + ' · ' : '') + (i + 1) + ' de ' + lista.length; reset();
+    lb.querySelector('.ant').hidden = lb.querySelector('.sig').hidden = lista.length < 2; };
+  const abrir = (img) => { const gal = img.closest('.gal, .intgrid'); const figs = [...gal.querySelectorAll('.ph img')];
+    lista = figs.map(x => ({src: x.getAttribute('src'), alt: x.alt, tag: x.closest('.ph').querySelector('figcaption')?.textContent || ''}));
+    volver = img; lb.hidden = false; document.body.style.overflow = 'hidden'; mostrar(figs.indexOf(img)); lb.querySelector('.cerrar').focus(); };
+  const cerrar = () => { lb.hidden = true; document.body.style.overflow = ''; im.removeAttribute('src'); volver && volver.closest('.gal')?.focus(); };
+  document.addEventListener('click', ev => { const img = ev.target.closest && ev.target.closest('.ph img'); if (img && img.closest('.gal, .intgrid')) abrir(img); });
+  lb.querySelector('.cerrar').onclick = cerrar;
+  lb.querySelector('.ant').onclick = () => mostrar(i - 1);
+  lb.querySelector('.sig').onclick = () => mostrar(i + 1);
+  document.addEventListener('keydown', ev => { if (lb.hidden) return;
+    if (ev.key === 'Escape') cerrar(); else if (ev.key === 'ArrowRight') mostrar(i + 1); else if (ev.key === 'ArrowLeft') mostrar(i - 1); });
+  // zoom en un punto: mantiene quieto el punto (px,py) de la pantalla
+  const zoomEn = (nz, px, py) => { const r = im.getBoundingClientRect(), ox = r.left - tx, oy = r.top - ty;
+    nz = Math.min(5, Math.max(1, nz)); const k = nz / z;
+    tx = px - ox - (px - ox - tx) * k; ty = py - oy - (py - oy - ty) * k; z = nz; if (z === 1) { tx = 0; ty = 0; } pintar(); };
+  lb.addEventListener('dblclick', ev => { if (ev.target.closest('button')) return; zoomEn(z > 1 ? 1 : 2.5, ev.clientX, ev.clientY); });
+  lb.addEventListener('wheel', ev => { ev.preventDefault(); zoomEn(z * (ev.deltaY < 0 ? 1.2 : 1 / 1.2), ev.clientX, ev.clientY); }, {passive: false});
+  // dedos: uno arrastra (o pasa de foto si no hay zoom), dos pellizcan
+  const ptr = new Map(); let ini = null, ultimoToque = 0;
+  lb.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; lb.setPointerCapture(ev.pointerId); ptr.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    const ps = [...ptr.values()];
+    ini = ps.length === 2 ? {d: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y), z, mx: (ps[0].x + ps[1].x) / 2, my: (ps[0].y + ps[1].y) / 2} : {x: ev.clientX, y: ev.clientY, tx, ty, fondo: ev.target === lb}; });
+  lb.addEventListener('pointermove', ev => { if (!ptr.has(ev.pointerId) || !ini) return; ptr.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    const ps = [...ptr.values()];
+    if (ps.length === 2 && ini.d) zoomEn(ini.z * Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / ini.d, ini.mx, ini.my);
+    else if (ps.length === 1 && z > 1 && ini.x != null) { tx = ini.tx + ev.clientX - ini.x; ty = ini.ty + ev.clientY - ini.y; pintar(); } });
+  const soltar = ev => { if (!ptr.has(ev.pointerId)) return; ptr.delete(ev.pointerId);
+    if (ini && ini.x != null && z === 1 && ptr.size === 0) { const dx = ev.clientX - ini.x, dy = ev.clientY - ini.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) mostrar(i + (dx < 0 ? 1 : -1));
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { const ahora = Date.now();
+        if (ev.pointerType === 'touch' && ahora - ultimoToque < 300) zoomEn(2.5, ev.clientX, ev.clientY);
+        else if (ini.fondo) cerrar();
+        ultimoToque = ahora; } }
+    else if (ini && ini.x != null && z > 1 && ev.pointerType === 'touch') { const ahora = Date.now(); if (ahora - ultimoToque < 300 && Math.abs(ev.clientX - ini.x) < 8) zoomEn(1, 0, 0); ultimoToque = ahora; }
+    ini = ptr.size === 1 ? (() => { const [q] = ptr.values(); return {x: q.x, y: q.y, tx, ty}; })() : null; };
+  lb.addEventListener('pointerup', soltar); lb.addEventListener('pointercancel', soltar);
+}
+</script>
+</body>
+</html>
