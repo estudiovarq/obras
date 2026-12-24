@@ -201,7 +201,8 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
   .cover-img{height:clamp(380px,100vw,520px)}
 }
 /* Mapa más chico y fotos más grandes (pedido de Jose) */
-.mapzone{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.mapzone{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+@media(min-width:861px){.mapzone .panel{order:-1}}
 .fig{height:clamp(360px,56vh,540px)}
 .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr))}
 @media(max-width:860px){.mapzone{grid-template-columns:minmax(0,1fr)}.fig{height:clamp(260px,40vh,340px)}}
@@ -531,7 +532,9 @@ const acomodarRotulos = () => {
     };
     const orden = x.t.options.className.includes('ciu') ? ['right', 'left', 'top', 'bottom'] : ['top', 'right', 'left', 'bottom'];
     const costo = d => [...puntos, ...puestos].reduce((a, c) => a + pisa(lugares[d], c), 0);
-    let d = orden.find(k => costo(k) === 0);
+    const tam = map.getSize(), entra = k => lugares[k][0] >= 0 && lugares[k][1] >= 0 && lugares[k][2] <= tam.x && lugares[k][3] <= tam.y;
+    const libres = orden.filter(k => costo(k) === 0);
+    let d = libres.find(entra) || libres[0];
     const elegida = x.m.options.zIndexOffset > 0;
     if (!d && elegida) d = orden.reduce((a, k) => costo(k) < costo(a) ? k : a);
     el.style.visibility = d ? '' : 'hidden';
