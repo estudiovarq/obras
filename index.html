@@ -220,6 +220,16 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 .title h3{font-size:24px}
 .cards{gap:56px 32px}
 @media(max-width:700px){.cards{gap:64px}.obra{border-bottom:0}.obra>.title,.sheet>.title{padding-inline:max(5vw,16px)}.obra .body,.sheet .body{padding-inline:max(5vw,16px)}}
+/* Foto principal en la lista de obras */
+.mini{position:relative;flex:none;width:132px;aspect-ratio:4/3;background:var(--grid);overflow:hidden}
+.mini img,.mini svg{width:100%;height:100%;display:block}
+.mini em{position:absolute;left:0;bottom:0;padding:2px 7px;background:rgba(16,18,24,.78);color:#fff;font:500 10.5px/1.5 Jost,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.list button{position:relative;gap:14px;font-size:17px;line-height:1.3}
+.list .mini+.num{position:absolute;left:10px;top:18px;width:28px;height:28px;font-size:14px;box-shadow:0 0 0 2px var(--bg)}
+.list .mini+.num.out{box-shadow:inset 0 0 0 2.5px var(--blue)}
+.list button:hover .mini img{opacity:.88}
+@media(min-width:861px){.mini{width:200px}.list button{font-size:19px;gap:18px}.list small{font-size:15px;margin-top:3px}}
+@media(min-width:1300px){.list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
 </style>
 </head>
 <body>
@@ -448,6 +458,9 @@ const routeHTML = obs => {
   return `${btns}
     <p class="note">Sale desde donde estés y pasa por ${ruta.length === 1 ? 'la obra que se puede' : 'las ' + ruta.length + ' obras que se pueden'} ver desde la calle${tramos.length > 1 ? ', en ' + tramos.length + ' partes porque Google Maps acepta hasta 10 paradas por recorrido' : ''}. Las marcadas con círculo blanco no se pueden visitar.</p>`;
 };
+// Foto principal en chico para la lista: fotos/mini/ (480 px). Si falta la chica, usa la original.
+const mini = o => { const f = o.fotos[0]; if (!f) return `<span class="mini">${casa}</span>`; const src = f.src || f;
+  return `<span class="mini"><img src="${esc(src.replace(/^fotos\//, 'fotos/mini/'))}" data-orig="${esc(src)}" onerror="this.onerror=null;this.src=this.dataset.orig" width="480" height="360" alt="" loading="lazy" decoding="async" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}">${f.tag === 'Render' ? '<em>Render</em>' : ''}</span>`; };
 const pintarPanel = () => {
   if (sel) {
     panel.innerHTML = `<button type="button" class="back" id="back">← Volver a la lista</button><article class="sheet">${ficha(sel, true)}</article>`;
@@ -455,13 +468,13 @@ const pintarPanel = () => {
   }
   const obs = visibles();
   panel.innerHTML = `<h2>${ciudad === TODAS ? 'Todas las obras' : 'Obras en ' + esc(ciudad)}${sistema === TODAS ? '' : ' · ' + esc(sistema)}</h2>
-    <ol class="list">${obs.map(o => `<li><button type="button" data-sel="${esc(o.id)}"><span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span>
+    <ol class="list">${obs.map(o => `<li><button type="button" data-sel="${esc(o.id)}">${mini(o)}<span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span>
       <span>${esc(o.nombre)}<small>${o.estado ? esc(o.estado) + '. ' : ''}${esc(o.zona || o.grupo)}${o.acceso === false ? '. No se puede visitar' : ''}${distDe(o)}</small></span></button></li>`).join('')}</ol>
     ${routeHTML(obs)}`;
 };
 panel.addEventListener('click', ev => {
   const b = ev.target.closest('[data-sel]'); if (b) { elegir(b.dataset.sel); return; }
-  if (ev.target.closest('#back')) { sel = null; pintarPanel(); draw(); }
+  if (ev.target.closest('#back')) { const antes = sel && sel.id; sel = null; pintarPanel(); draw(); [...panel.querySelectorAll('[data-sel]')].find(b => b.dataset.sel === antes)?.scrollIntoView({block: 'center'}); }
 });
 const elegir = id => {
   sel = OBRAS.find(o => o.id === id) || null;
