@@ -200,6 +200,15 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
   .frow .tabs .tab{flex:0 0 auto;white-space:nowrap}
   .cover-img{height:clamp(380px,100vw,520px)}
 }
+/* Mapa más chico y fotos más grandes (pedido de Jose) */
+.mapzone{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.fig{height:clamp(360px,56vh,540px)}
+.cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr))}
+@media(max-width:860px){.mapzone{grid-template-columns:minmax(0,1fr)}.fig{height:clamp(260px,40vh,340px)}}
+@media(max-width:700px){
+  .gal{aspect-ratio:5/4}
+  .sheet,.obra{margin-inline:calc(-1 * max(5vw,16px));border-inline:0}
+}
 </style>
 </head>
 <body>
