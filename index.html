@@ -230,6 +230,8 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 .list button:hover .mini img{opacity:.88}
 @media(min-width:861px){.mini{width:200px}.list button{font-size:19px;gap:18px}.list small{font-size:15px;margin-top:3px}}
 @media(min-width:1300px){.list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
+.cred{margin:0;padding:10px 0;border-block:1px solid var(--line)}
+.cred dt,.cred dd{display:inline;margin:0}.cred dt{color:var(--soft)}.cred dd{font-weight:500}
 </style>
 </head>
 <body>
@@ -287,6 +289,15 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 <script>
 {
 // Cada obra nueva se agrega acá. grupo = ciudad (filtro). acceso:false + motivo = no se puede visitar (sale en el mapa, no en el recorrido).
+// Créditos de proyecto y dirección, solo en las obras donde Jose los pidió. Cambiar un nombre acá lo cambia en todas.
+const YO = 'Estudio VARQ', FELIPE = 'Arq. Felipe Verellen', FRANCO = 'Arq. Franco Mordeglia', GOMEZ = 'Gómez Vidaguren';
+const CREDITOS = {
+  'casa-mr': [['Dirección de obra', YO + ' y ' + FELIPE]],
+  'casa-hg': [['Dirección de obra', YO + ' y ' + FELIPE]],
+  'casa-bm': [['Proyecto', GOMEZ], ['Dirección de obra', YO]],
+  'casa-jt': [['Proyecto y dirección de obra', YO + ' y ' + FELIPE]],
+  'estancias-del-pilar-255': [['Proyecto', YO], ['Dirección de obra', FRANCO]]
+};
 const OBRAS = [
   {id:'casa-cye', nombre:'Casa CYE', tipo:'Sistema constructivo: Retak', grupo:'Tandil', zona:'Hudson esq. Los Fresnos, Tandil', direccion:'Hudson esquina Los Fresnos', lat:-37.3220097, lng:-59.0943734, anio:'', desc:'', fotos:[
     'fotos/casa-cye-3.jpg', 'fotos/casa-cye-4.jpg', {src:'fotos/casa-cye-2.jpg', foco:'center 62%'}, {src:'fotos/casa-cye-1.jpg', foco:'center 62%'}
@@ -390,6 +401,7 @@ const ficha = (o, enMapa) => `
     ${o.tipo ? `<p class="meta"><strong>${esc(o.tipo)}</strong></p>` : ''}
     <p class="meta">${o.zona ? esc(o.zona) : '<span class="pend">Ubicación a cargar</span>'}</p>
     ${aviso(o)}
+    ${(CREDITOS[o.id] || []).length ? `<dl class="cred">${CREDITOS[o.id].map(([q, n]) => `<div><dt>${esc(q)}:</dt> <dd>${esc(n)}</dd></div>`).join('')}</dl>` : ''}
     ${o.desc ? `<p class="desc">${esc(o.desc)}</p>` : ''}
     <div class="acts">
       ${o.tour360 ? `<a class="ghost" href="${esc(o.tour360)}" target="_blank" rel="noopener">Recorrido virtual 360°</a>` : ''}
