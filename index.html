@@ -281,7 +281,10 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 .ref b{font-weight:500}
 .ref i{flex:none;width:20px;height:20px;border-radius:50%;background:var(--si);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .ref i.out{background:var(--no)}
-.ref p{flex-basis:100%;margin:0;color:var(--soft);font-size:14.5px}
+.ref-ciudades i{background:var(--ciu)}
+/* Con las ciudades agrupadas, verde/rojo va debajo del título de la lista y al pie del mapa queda solo la cantidad (pedido de Jose) */
+.panel .ref{margin:0 0 14px}
+#vistaMapa:not(.agrupado) :is(.ref-ciudades,.panel .ref-obras),#vistaMapa.agrupado .mapcol .ref-obras{display:none}
 .lb{z-index:5000}
 .lb .cerrar{top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));min-width:52px;min-height:52px;background:#fff;color:#141414;border-color:#fff;font-size:24px;box-shadow:0 1px 6px rgba(0,0,0,.4)}
 .lb .pie{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
@@ -326,11 +329,8 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
     <div class="mapcol">
       <button type="button" class="yo-btn" id="yoBtn"><span aria-hidden="true">◎</span> Mi ubicación</button>
       <div class="fig" id="fig" aria-label="Mapa con las obras marcadas"></div>
-      <div class="ref">
-        <span><i aria-hidden="true"></i><b>Verde:</b> se puede ver desde la calle</span>
-        <span><i class="out" aria-hidden="true"></i><b>Rojo:</b> no se puede visitar</span>
-        <p id="refCiu" hidden>Los números sobre cada ciudad indican cuántas obras hay. Tocá una ciudad para ver sus obras.</p>
-      </div>
+      <div class="ref ref-obras"></div>
+      <div class="ref ref-ciudades"><span><i aria-hidden="true"></i>Cantidad de obras por ciudad</span></div>
     </div>
     <aside class="panel" id="panel" aria-live="polite"></aside>
   </div>
@@ -513,6 +513,8 @@ const panel = document.getElementById('panel');
 // Foto principal en chico para la lista: fotos/mini/ (480 px). Si falta la chica, usa la original.
 const mini = o => { const f = o.fotos[0]; if (!f) return `<span class="mini">${casa}</span>`; const src = f.src || f;
   return `<span class="mini" style="aspect-ratio:${propDe(o) < 1 ? 1 : propDe(o)}"><img src="${esc(src.replace(/^fotos\//, 'fotos/mini/'))}" data-orig="${esc(src)}" onerror="this.onerror=null;this.src=this.dataset.orig" alt="" loading="lazy" decoding="async" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}">${f.tag === 'Render' ? '<em>Render</em>' : ''}</span>`; };
+const REF = '<span><i aria-hidden="true"></i><b>Verde:</b> se puede ver desde la calle</span><span><i class="out" aria-hidden="true"></i><b>Rojo:</b> no se puede visitar</span>';
+document.querySelector('.mapcol .ref-obras').innerHTML = REF;
 const pintarPanel = () => {
   if (sel) {
     panel.innerHTML = `<button type="button" class="back" id="back">← Volver a la lista</button><article class="sheet">${ficha(sel, true)}</article>`;
@@ -520,6 +522,7 @@ const pintarPanel = () => {
   }
   const obs = visibles();
   panel.innerHTML = `<h2>${ciudad === TODAS ? 'Todas las obras' : 'Obras en ' + esc(ciudad)}${sistema === TODAS ? '' : ' · ' + esc(sistema)}</h2>
+    <div class="ref ref-obras">${REF}</div>
     <ol class="list">${obs.map(o => `<li><button type="button" data-sel="${esc(o.id)}">${mini(o)}<span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span>
       <span>${esc(o.nombre)}<small>${o.estado ? esc(o.estado) + '. ' : ''}${esc(o.zona || o.grupo)}${o.acceso === false ? '. No se puede visitar' : ''}${distDe(o)}</small></span></button></li>`).join('')}</ol>`;
 };
@@ -568,7 +571,7 @@ const draw = (encuadrar) => {
     else map.setView([-37.3, -59.1], 7);
   }
   capaObras.clearLayers(); capaLineas.clearLayers();
-  document.getElementById('refCiu').hidden = map.getZoom() >= ZOOM_CIUDAD;
+  document.getElementById('vistaMapa').classList.toggle('agrupado', map.getZoom() < ZOOM_CIUDAD);
   if (map.getZoom() < ZOOM_CIUDAD) {
     const cs = [...new Set(obs.map(o => o.grupo || 'Otras'))];
     const R = 16, cds = cs.map(c => {
