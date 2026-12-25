@@ -5,9 +5,9 @@
 <meta name="format-detection" content="telephone=no, date=no, email=no, address=no">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Obras realizadas · Estudio VARQ</title>
-<meta name="description" content="Obras de Estudio VARQ en el mapa, con fotos y recorrido para verlas desde afuera.">
+<meta name="description" content="Obras de Estudio VARQ en el mapa, con fotos y la ubicación de cada una.">
 <link rel="icon" href="fotos/logo-varq.png">
-<meta name="claude:search" content="Portfolio de obras de construcción con dos vistas: un mapa real (calles y satélite) donde cada obra es un punto numerado, con botón para ver tu ubicación y la obra más cercana que al tocarlo muestra nombre, ubicación y fotos, y una lista de tarjetas con galería. Se puede filtrar por ciudad y por sistema constructivo, y abrir un recorrido en Google Maps para verlas desde afuera. Estilo portada de revista: foto grande en blanco y negro con título en mayúsculas, tipografía Jost.">
+<meta name="claude:search" content="Portfolio de obras de construcción con dos vistas: un mapa real (calles y satélite) donde cada obra es un punto numerado, con botón para ver tu ubicación y la obra más cercana que al tocarlo muestra nombre, ubicación y fotos, y una lista de tarjetas con galería. Se puede filtrar por ciudad y por sistema constructivo, y abrir la ubicación de cada obra en Google Maps. Estilo portada de revista: foto grande en blanco y negro con título en mayúsculas, tipografía Jost.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,7 @@
 /* VOICE everyday: a builder showing finished work to clients, calm and proud
    IDEA a sheet from a set of construction drawings: grid paper, title block, numbered callouts
    PICTURE the plano: every obra as a numbered marker on a blueprint grid; tapping one opens its sheet beside it
-   COLOUR white sheet, near-black ink, blueprint blue #1d4ed8 for lines and markers, brick #c2410c accent for the route
+   COLOUR white sheet, near-black ink, blueprint blue #1d4ed8 for lines and markers
    TYPE Barlow Condensed (site signage) + Barlow
    LAYOUT laptop: title band, filter bar (ciudad + mapa/lista), then plano with side panel (list or obra sheet) or the card list; phone stacks */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111111);--ink:light-dark(#141414,#efede8);--soft:light-dark(#5e5d59,#a8a6a0);--line:light-dark(#e4e2dc,#2c2b29);--grid:light-dark(#f3f2ee,#1a1a19);--blue:light-dark(#141414,#efede8);--brick:light-dark(#8a6034,#d9a877);--card:light-dark(#ffffff,#171716)}
@@ -347,7 +347,7 @@ footer .wrap{color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:
 </div>
 <script>
 {
-// Cada obra nueva se agrega acá. grupo = ciudad (filtro). acceso:false + motivo = no se puede visitar (sale en el mapa, no en el recorrido).
+// Cada obra nueva se agrega acá. grupo = ciudad (filtro). acceso:false + motivo = no se puede visitar (sale en el mapa con círculo blanco).
 // Créditos de proyecto y dirección, solo en las obras donde Jose los pidió. Cambiar un nombre acá lo cambia en todas.
 const YO = 'Arq. José Verellen', FELIPE = 'Arq. Felipe Verellen', FRANCO = 'Arq. Franco Mordeglia', GOMEZ = 'Gómez Vidaguren';
 const CREDITOS = {
@@ -498,42 +498,6 @@ vLista.addEventListener('click', () => setVista('lista'));
 
 // Panel al lado del mapa
 const panel = document.getElementById('panel');
-const routeHTML = obs => {
-  const ruta = obs.filter(o => hasLoc(o) && o.acceso !== false);
-  if (ciudad === TODAS) return `<p class="note">Elegí una ciudad arriba para armar el recorrido en Google Maps.</p>`;
-  if (!ruta.length) return `<a class="btn" aria-disabled="true">Sin recorrido: no hay obras para visitar</a>`;
-  // ordenar por cercanía (vecino más próximo) para que el recorrido sea corto
-  const cLat = ruta.reduce((a, o) => a + o.lat, 0) / ruta.length, cLng = ruta.reduce((a, o) => a + o.lng, 0) / ruta.length;
-  const ini = ruta.reduce((a, o) => Math.hypot(o.lat - cLat, o.lng - cLng) > Math.hypot(a.lat - cLat, a.lng - cLng) ? o : a); // arranca en una punta
-  const orden = [ini], resto = ruta.filter(o => o !== ini);
-  while (resto.length) {
-    const u = orden[orden.length - 1];
-    let k = 0, best = Infinity;
-    resto.forEach((o, i) => { const d = (o.lat - u.lat) ** 2 + ((o.lng - u.lng) * Math.cos(u.lat * Math.PI / 180)) ** 2; if (d < best) { best = d; k = i; } });
-    orden.push(resto.splice(k, 1)[0]);
-  }
-  // 2-opt: da vuelta tramos del camino mientras eso lo acorte (evita idas y vueltas)
-  const dd = (a, b) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180));
-  for (let mejoro = true, vueltas = 0; mejoro && vueltas < 50; vueltas++) {
-    mejoro = false;
-    for (let i = 0; i < orden.length - 2; i++) for (let j = i + 2; j < orden.length; j++) {
-      const antes = dd(orden[i], orden[i+1]) + (j + 1 < orden.length ? dd(orden[j], orden[j+1]) : 0);
-      const despues = dd(orden[i], orden[j]) + (j + 1 < orden.length ? dd(orden[i+1], orden[j+1]) : 0);
-      if (despues < antes - 1e-9) { orden.splice(i + 1, j - i, ...orden.slice(i + 1, j + 1).reverse()); mejoro = true; }
-    }
-  }
-  const tramos = [];
-  const nT = Math.ceil(orden.length / 10), tam = Math.ceil(orden.length / nT);
-  for (let i = 0; i < orden.length; i += tam) tramos.push(orden.slice(i, i + tam));
-  const link = t => { const pts = t.map(o => o.lat + ',' + o.lng);
-    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(pts[pts.length - 1]) +
-      (pts.length > 1 ? '&waypoints=' + encodeURIComponent(pts.slice(0, -1).join('|')) : ''); };
-  const btns = tramos.length === 1
-    ? `<a class="btn" href="${esc(link(tramos[0]))}" target="_blank" rel="noopener">Abrir el recorrido en Google Maps</a>`
-    : tramos.map((t, i) => `<a class="btn" href="${esc(link(t))}" target="_blank" rel="noopener">Recorrido parte ${i + 1} de ${tramos.length} (${t.length} obras)</a>`).join('');
-  return `${btns}
-    <p class="note">Sale desde donde estés y pasa por ${ruta.length === 1 ? 'la obra que se puede' : 'las ' + ruta.length + ' obras que se pueden'} ver desde la calle${tramos.length > 1 ? ', en ' + tramos.length + ' partes porque Google Maps acepta hasta 10 paradas por recorrido' : ''}. Las marcadas con círculo blanco no se pueden visitar.</p>`;
-};
 // Foto principal en chico para la lista: fotos/mini/ (480 px). Si falta la chica, usa la original.
 const mini = o => { const f = o.fotos[0]; if (!f) return `<span class="mini">${casa}</span>`; const src = f.src || f;
   return `<span class="mini" style="aspect-ratio:${propDe(o) < 1 ? 1 : propDe(o)}"><img src="${esc(src.replace(/^fotos\//, 'fotos/mini/'))}" data-orig="${esc(src)}" onerror="this.onerror=null;this.src=this.dataset.orig" alt="" loading="lazy" decoding="async" style="object-position:${esc(f.foco || 'center')};object-fit:${f.ajuste === 'contain' ? 'contain' : 'cover'}">${f.tag === 'Render' ? '<em>Render</em>' : ''}</span>`; };
@@ -545,8 +509,7 @@ const pintarPanel = () => {
   const obs = visibles();
   panel.innerHTML = `<h2>${ciudad === TODAS ? 'Todas las obras' : 'Obras en ' + esc(ciudad)}${sistema === TODAS ? '' : ' · ' + esc(sistema)}</h2>
     <ol class="list">${obs.map(o => `<li><button type="button" data-sel="${esc(o.id)}">${mini(o)}<span class="num${o.acceso === false ? ' out' : ''}">${numDe(o)}</span>
-      <span>${esc(o.nombre)}<small>${o.estado ? esc(o.estado) + '. ' : ''}${esc(o.zona || o.grupo)}${o.acceso === false ? '. No se puede visitar' : ''}${distDe(o)}</small></span></button></li>`).join('')}</ol>
-    ${routeHTML(obs)}`;
+      <span>${esc(o.nombre)}<small>${o.estado ? esc(o.estado) + '. ' : ''}${esc(o.zona || o.grupo)}${o.acceso === false ? '. No se puede visitar' : ''}${distDe(o)}</small></span></button></li>`).join('')}</ol>`;
 };
 panel.addEventListener('click', ev => {
   const b = ev.target.closest('[data-sel]'); if (b) { elegir(b.dataset.sel); return; }
