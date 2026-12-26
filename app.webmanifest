@@ -1,17 +1,17 @@
 {
   "id": "/obras/",
-  "name": "Estudio VARQ",
-  "short_name": "Estudio VARQ",
+  "name": "VARQ Obras",
+  "short_name": "VARQ Obras",
   "description": "Obras de Estudio VARQ en el mapa, con fotos y la ubicación de cada una.",
   "lang": "es-AR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#141414",
+  "background_color": "#ffffff",
   "theme_color": "#141414",
   "icons": [
-    {"src": "icono/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icono/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icono/icono-512-android.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icono/varq-obras-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icono/varq-obras-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icono/varq-obras-512-android.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
